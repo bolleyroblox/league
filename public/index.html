@@ -108,6 +108,7 @@ footer{background:var(--navy);color:#c9d0f3;padding:40px max(5vw,16px);font-size
 .game.on .res b{color:light-dark(#c3112f,#ff6b80)}
 .clubs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:20px 28px}.clubs a{display:grid;grid-template-columns:62px 1fr;column-gap:16px;align-items:center;color:inherit;text-decoration:none;padding:12px 0}.clubs svg{width:62px;grid-row:span 2}.clubs b{font-size:19px;line-height:1.2;align-self:end}.clubs small{color:var(--soft);font-size:15px;align-self:start}.clubs a:hover b{text-decoration:underline}
 .bust{width:100%;aspect-ratio:1;height:auto;object-fit:cover;align-self:flex-end}.who>.bust{align-self:end}
+.unsure{position:relative;display:inline-block;padding:0 .12em;color:light-dark(#a35c00,#ffc861);cursor:help;font-weight:700}.who .unsure{color:#ffc861}.tip{position:absolute;bottom:calc(100% + 8px);left:50%;translate:-50% 0;width:max-content;max-width:210px;padding:9px 12px;background:#14163a;color:#eceefc;border:1px solid #3d4180;border-radius:8px;font-size:14px;font-weight:500;line-height:1.35;text-align:left;box-shadow:0 8px 24px #0006;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none;z-index:9}.tip b{display:block;font-size:15px;color:#ffc861}.unsure:is(:hover,:focus) .tip{opacity:1;visibility:visible}.duel b:first-child .tip{translate:-20% 0}.duel b:last-child .tip{translate:-80% 0}@media(max-width:700px){.tip{max-width:156px;padding:8px 10px;font-size:13px}.roster .tip{translate:-80% 0}}
 .shot{aspect-ratio:390/586;height:auto;object-fit:cover;filter:brightness(1.25) saturate(1.15)}
 .team6 .front{flex-direction:column}
 @media(prefers-reduced-motion:no-preference){.live:not(.off)::before{animation:beat 1.6s ease-in-out infinite}.rally li.new{animation:in .5s ease-out}.big.new{animation:hit .5s ease-out}}
@@ -131,9 +132,8 @@ const KEYS = ['srv','ace','serr','rec','good','dig','ast','att','kill','aerr','b
 const toStat = a => Object.fromEntries(KEYS.map((k, i) => [k, a[i] || 0]));
 const sum = list => { const o = Object.fromEntries(KEYS.map(k => [k, 0])); for (const s of list) for (const k of KEYS) o[k] += s[k]; o.pts = o.kill + o.ace + o.blk; o.err = o.serr + o.aerr + o.bkd; return o; };
 const stat = (p, set) => sum(set ? (p.sets[set] ? [p.sets[set]] : []) : Object.values(p.sets));
-// reaches by height, as measured in the game
-const SPIKE = [[175, 328], [191, 351], [206, 364], [224, 368]], BLOCK = [[175, 302], [191, 322], [206, 338], [224, 348]];
-const reach = (list, x) => { for (let i = 1; i < list.length; i++) if (x <= list[i][0]) { const [a, b] = [list[i - 1], list[i]]; return Math.round(a[1] + (b[1] - a[1]) * (Math.max(x, a[0]) - a[0]) / (b[0] - a[0])); } return list.at(-1)[1]; };
+// The game sends a player's league slot. Until they've picked one it's the slot they were on last: those numbers get a star (the user, 2026-12-27)
+const unsure = p => p.sure ? '' : '<span class="unsure" tabindex="0" role="img" aria-label="Unreliable: user hasn\'t selected a league slot yet">*<span class="tip" aria-hidden="true"><b>Unreliable</b>User hasn\'t selected a league slot yet</span></span>';
 const PLACE = { BackLeft: 'Back left', BackRight: 'Back right', SecondTouch: 'Second touch' };
 const VERB = { Kill: 'Kill', Ace: 'Ace', Block: 'Kill block', 'Serve error': 'Serve error', 'Attack error': 'Attack error', Error: 'Error', Point: 'Point' };
 
@@ -142,7 +142,7 @@ const team = short => S.league.teams.find(t => t.short === short), roster = shor
 const day = (t, year) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(year && { year: 'numeric' }) }), clock = t => new Date(t * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const isLive = m => m.state === 'live', byNumber = (a, b) => !!b.captain - !!a.captain || (a.n ?? 999) - (b.n ?? 999) || a.name.localeCompare(b.name);
 const LANDS = new Intl.DisplayNames(['en'], { type: 'region' }), land = c => (/^[A-Z]{2}$/.test(c) ? LANDS.of(c) : c); // (the game sends two letters)
-const person = r => ({ id: r.id, name: r.user, n: r.n, pos: r.pos, captain: r.captain, country: land(r.country), cm: r.cm, hand: r.hand, pic: r.pic, photo: r.photo, sets: {}, from: {}, shots: {}, k: 0 });
+const person = r => ({ id: r.id, name: r.user, n: r.n, pos: r.pos, captain: r.captain, country: land(r.country), cm: r.cm, hand: r.hand, spike: r.spike, block: r.block, sure: r.sure, pic: r.pic, photo: r.photo, sets: {}, from: {}, shots: {}, k: 0 });
 
 // a match as the pages use it: both teams' players, with what the sheet knows about them
 function view(doc) {
@@ -151,7 +151,7 @@ function view(doc) {
     const players = doc.players.map((p, k) => [p, k + 1]).filter(([p]) => p.team === i + 1).map(([p, k]) => {
       const r = list.find(r => (r.id && r.id === p.id) || lower(r.user) === lower(p.name)); if (r) used.add(r);
       const q = r ? person(r) : { name: p.name, n: null, pos: '' };
-      return { ...q, id: p.id || q.id || 0, k, cm: p.cm || q.cm, hand: p.hand || q.hand, sets: Object.fromEntries(Object.entries(p.sets).map(([s, a]) => [s, toStat(a)])), from: p.from, shots: p.shots };
+      return { ...q, id: p.id || q.id || 0, k, cm: q.cm || p.cm, hand: q.hand || p.hand, sets: Object.fromEntries(Object.entries(p.sets).map(([s, a]) => [s, toStat(a)])), from: p.from, shots: p.shots };
     });
     return { name: l?.name || t.name, short: t.short, color: l?.color || t.color, coach: l?.coach || '', players: players.concat(list.filter(r => !used.has(r)).map(person)).sort(byNumber) };
   });
@@ -211,13 +211,13 @@ function six(V, t) { const phone = matchMedia('(max-width:640px)').matches, at =
   // the rows as they're seen from the stand: the left team looks right. On a phone the net lies across, the first team on top
   const order = phone ? (t ? [4, 3, 2, 5, 6, 1] : [1, 6, 5, 2, 3, 4]) : (t ? [2, 1, 3, 6, 4, 5] : [5, 4, 6, 3, 1, 2]);
   return `<div class="team6 ${t ? 'b' : 't0'} ${side(t)}">${order.map(z => { const p = at(z); return to(p, [2, 3, 4].includes(z) ? 'cell front' : 'cell', `${num(p)}<span><b style="--len:${p.name.length}">${esc(p.name)}</b><small>${esc(p.pos)}</small></span>`); }).join('')}</div>`; }
-const list = (t, players) => `<ul class="roster">${players.map(p => `<li>${to(p, 'one', `<span class="pic">${photo(t, p)}${p.captain ? '<span class="cap" title="Captain">C</span>' : ''}</span><span class="info"><span class="no">${p.n ?? '–'}</span><strong style="--len:${p.name.length}">${esc(p.name)}</strong><em>${esc(p.pos)}${p.captain ? ', captain' : ''}</em>${p.country ? `<small>Country: ${esc(p.country)}</small>` : ''}${p.cm ? `<small>Height: ${cm(p.cm)}</small>` : ''}${p.id ? '<span class="go">View player profile</span>' : ''}</span>`)}</li>`).join('')}</ul>${t.coach ? `<div class="staff"><h2>Staff</h2><p><b>${esc(t.coach)}</b><br>Head coach</p></div>` : ''}`;
+const list = (t, players) => `<ul class="roster">${players.map(p => `<li>${to(p, 'one', `<span class="pic">${photo(t, p)}${p.captain ? '<span class="cap" title="Captain">C</span>' : ''}</span><span class="info"><span class="no">${p.n ?? '–'}</span><strong style="--len:${p.name.length}">${esc(p.name)}</strong><em>${esc(p.pos)}${p.captain ? ', captain' : ''}</em>${p.country ? `<small>Country: ${esc(p.country)}</small>` : ''}${p.cm ? `<small>Height: ${cm(p.cm)}${unsure(p)}</small>` : ''}${p.id ? '<span class="go">View player profile</span>' : ''}</span>`)}</li>`).join('')}</ul>${t.coach ? `<div class="staff"><h2>Staff</h2><p><b>${esc(t.coach)}</b><br>Head coach</p></div>` : ''}`;
 function teamsTab(V, which) {
   const i = which === '2' ? 1 : 0, t = V.T[i];
   return `<section class="${side(i)}"><div class="teams2">${V.T.map((x, k) => `<a class="${side(k)}" href="#match/${V.doc.id}/teams/${k + 1}"${k === i ? ' aria-current="true"' : ''}>${crest(x)}${esc(x.name)}</a>`).join('')}</div><div class="band"><h2>Team</h2>${list(t, t.players)}</div></section>
   ${V.doc.lineup ? `<section><h2>Starting line-ups</h2><p class="sub">Where everyone stood for the first serve.</p><div class="half">${six(V, 0)}${six(V, 1)}</div></section>` : ''}`;
 }
-const duelRow = (l, a, b, f = v => v, share) => { const m = share || Math.max(a, b) || 1; return `<div class="duel"><b>${f(a)}</b><i class="ta" style="width:${100 * a / m}%"></i><span>${l}</span><i class="tb" style="width:${100 * b / m}%"></i><b>${f(b)}</b></div>`; };
+const duelRow = (l, a, b, f = v => v, share, notes = ['', '']) => { const m = share || Math.max(a, b) || 1; return `<div class="duel"><b>${f(a)}${notes[0]}</b><i class="ta" style="width:${100 * a / m}%"></i><span>${l}</span><i class="tb" style="width:${100 * b / m}%"></i><b>${f(b)}${notes[1]}</b></div>`; };
 const COLS = [['pts', 'Points'], ['kill', 'Kills'], ['att', 'Attacks'], ['kp', 'Kill %'], ['blk', 'Kill blocks'], ['ace', 'Aces'], ['err', 'Errors'], ['rec', 'Receives'], ['gp', 'Good receives'], ['dig', 'Digs'], ['ast', 'Assists']];
 const pc = (x, y) => y ? Math.round(100 * x / y) : 0, showPc = v => v + '%';
 function stats(V) {
@@ -233,7 +233,7 @@ function compare(V) {
   const P = [0, 1].map(t => V.T[t].players[duel[t]]); if (!P[0] || !P[1]) return '<section><h2>No players yet</h2></section>'; const [a, b] = P.map(p => stat(p, 0));
   return `<section><h2>${esc(P[0].name)} against ${esc(P[1].name)}</h2><p class="sub">This match only. Pick any two players.</p><div class="versus">${P.map((p, t) => `<div>${photo(V.T[t], p, 178)}<select id="duel${t}" data-duel="${t}" aria-label="${esc(V.T[t].name)} player">${V.T[t].players.map((q, i) => `<option value="${i}"${q === p ? ' selected' : ''}>${q.n ?? ''} ${esc(q.name)}</option>`).join('')}</select><p>${[esc(p.pos), p.id && `<a href="#player/${p.id}">full page</a>`].filter(Boolean).join(', ')}</p></div>`).join('')}</div>
   ${duelRow('Points', a.pts, b.pts)}${duelRow('Kills', a.kill, b.kill)}${duelRow('Kill %', pc(a.kill, a.att), pc(b.kill, b.att), showPc, 100)}${duelRow('Kill blocks', a.blk, b.blk)}${duelRow('Aces', a.ace, b.ace)}${duelRow('Digs', a.dig, b.dig)}${duelRow('Errors', a.err, b.err)}
-  ${P.every(p => p.cm) ? duelRow('Height', P[0].cm, P[1].cm, v => v, 224) + duelRow('Spike reach', reach(SPIKE, P[0].cm), reach(SPIKE, P[1].cm), v => v, 368) + duelRow('Block reach', reach(BLOCK, P[0].cm), reach(BLOCK, P[1].cm), v => v, 368) : ''}</section>`;
+  ${[['Height', 'cm', 224], ['Spike reach', 'spike', 368], ['Block reach', 'block', 368]].map(([l, k, m]) => P.every(p => p[k]) ? duelRow(l, P[0][k], P[1][k], v => v, m, P.map(unsure)) : '').join('')}</section>`;
 }
 
 // the front page
@@ -251,7 +251,7 @@ function teamPage(t) { const played = S.matches.filter(m => m.teams.some(x => x.
 const find = id => { const r = S.league.players.find(p => p.id === id); if (r) return { p: person(r), t: team(r.team) };
   for (const d of Object.values(S.docs).filter(Boolean)) { const q = view(d), x = q.T.flatMap(t => t.players.map(p => ({ p, t }))).find(x => x.p.id === id); if (x) return x; } return null; };
 const playerHero = ({ p, t }) => top + `<div class="who in">${photo(t, p)}<div><p>${t.short ? `<a class="back" href="#team/${t.short}">Back to ${esc(t.name)}</a>` : ''}</p><h1 style="--len:${p.name.length}">${esc(p.name)}</h1><p class="pos">${esc([p.pos, t.name].filter(Boolean).join(', '))}${p.captain ? ', captain' : ''}</p>
-  <dl class="facts">${[p.n != null && ['Number', p.n], p.cm && ['Height', cm(p.cm)], p.cm && ['Spike reach', cm(reach(SPIKE, p.cm))], p.cm && ['Block reach', cm(reach(BLOCK, p.cm))], p.hand && ['Hits with', p.hand + ' hand'], p.country && ['Country', esc(p.country)]].filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div></div>`;
+  <dl class="facts">${[p.n != null && ['Number', p.n], p.cm && ['Height', cm(p.cm) + unsure(p)], p.spike && ['Spike reach', cm(p.spike) + unsure(p)], p.block && ['Block reach', cm(p.block) + unsure(p)], p.hand && ['Hits with', p.hand + ' hand' + unsure(p)], p.country && ['Country', esc(p.country)]].filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div></div>`;
 function playerPage({ p, t }) {
   const log = S.logs[p.id], mates = t.short ? roster(t.short).map(person).sort(byNumber) : [], i = mates.findIndex(m => m.id === p.id), prev = mates[(i + mates.length - 1) % mates.length], next = mates[(i + 1) % mates.length];
   const steps = i >= 0 && mates.length > 1 ? `<div class="step">${[prev, next].map(m => m.id ? `<a href="#player/${m.id}">${m.n ?? ''} ${esc(m.name)}</a>` : '<span></span>').join('')}</div>` : '';
