@@ -1,0 +1,11 @@
+{
+	// The Bolley league site: the pages (public) and the service behind them (src/index.js). Cloudflare installs it from this file
+	// every time the GitHub repo changes. The password the game sends along is NOT in here: it's the secret LEAGUE_KEY, set in Cloudflare.
+	"name": "bolley-league",
+	"main": "src/index.js",
+	"compatibility_date": "2026-12-25",
+	"assets": { "directory": "./public/", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+	"durable_objects": { "bindings": [{ "name": "LEAGUE", "class_name": "League" }] },
+	"exports": { "League": { "type": "durable-object", "storage": "sqlite" } },
+	"vars": { "SHEET": "https://docs.google.com/spreadsheets/d/16DcVT_vOUL96t5NUN512_hXThtE9Ni9r6r4sPhwSXj4/gviz/tq?tqx=out:csv&headers=1&sheet=" }
+}

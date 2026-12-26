@@ -1,0 +1,9 @@
+# Bolley League
+
+Live scores, results and players of the Bolley League. The game sends every match here by itself.
+
+- `src/index.js`: the service (Cloudflare Worker with one Durable Object). It stores matches, reads the teams from the Google Sheet and tells open pages what changed.
+- `public/`: the page and the players' photos.
+- `wrangler.jsonc`: tells Cloudflare how to install it. Every change in this repo goes online by itself.
+
+The password the game sends is the secret `LEAGUE_KEY` in Cloudflare and `BolleyLeagueKey` in Roblox. It never goes in this repo.
