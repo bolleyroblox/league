@@ -14,7 +14,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { Booth } from "./photos.js";
 
-const SHEET_AGE = 5 * 60e3, PICS_AGE = 24 * 3600e3, IDS_AGE = 3600e3; // milliseconds
+const SHEET_AGE = 60e3, PICS_AGE = 24 * 3600e3, IDS_AGE = 3600e3; // milliseconds
 const STOPPED = 5 * 60; // seconds without a word from the game: a live match shows as interrupted (it sends at least one a minute)
 const MAX_BODY = 600e3, MAX_LIST = 300;
 const KINDS = ["Kill", "Ace", "Block", "Serve error", "Attack error", "Error", "Point"];

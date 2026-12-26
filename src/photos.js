@@ -13,7 +13,7 @@ import SCRIPT from "./photo-script.js"; // photo/photo.lua (build.py puts it the
 
 const KIT = 2; // one higher = every photo is taken again (a new look for the kit)
 const LOOK_AGE = 20 * 3600e3, URL_AGE = 24 * 3600e3, IDLE = 3600e3, STEP = 12e3, PAUSE = 90e3, GIVE_UP = 9 * 60e3; // milliseconds
-const BATCH = 5, TRIES = 3, MAX_A_DAY = 80, LOOKS_A_STEP = 30;
+const BATCH = 5, TRIES = 3, MAX_A_DAY = 200, LOOKS_A_STEP = 30;
 const API = "https://apis.roblox.com/cloud/v2/";
 
 const fingerprint = async v => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)))].slice(0, 6).map(b => b.toString(16).padStart(2, "0")).join("");
@@ -60,6 +60,7 @@ export class Booth {
 		const people = league.players.filter(p => p.id), color = Object.fromEntries(league.teams.map(t => [t.short, t.color]));
 		await this.looks(people);
 		const job = this.home.read("booth")?.value || {}, now = Date.now(), save = v => this.home.write("booth", { ...job, ...v });
+		const waiting = await this.pictures(people, color); // (also while the next ones are being made)
 
 		if (job.task) {
 			const r = await this.ask(job.task), state = r.d?.state;
@@ -83,7 +84,6 @@ export class Booth {
 			return STEP;
 		}
 
-		const waiting = await this.pictures(people, color);
 		const rows = this.rows(), today = Math.floor(now / 86400e3), taken = job.day === today ? job.taken || 0 : 0;
 		const due = people.map(p => ({ p, row: rows[p.id], want: this.want(p, color[p.team], rows[p.id]?.look) }))
 			.filter(x => x.want && x.row.made !== x.want && (x.row.aim !== x.want || x.row.tries < TRIES || now - x.row.tried > 86400e3)).slice(0, Math.max(0, Math.min(BATCH, MAX_A_DAY - taken)));
