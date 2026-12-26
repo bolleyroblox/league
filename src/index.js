@@ -46,7 +46,7 @@ export function clean(raw) {
 	const count = o => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).slice(0, 12).map(([k, v]) => [text(k, 16), Array.isArray(v) ? v.slice(0, 2).map(n => whole(n)) : whole(v)]));
 	const players = list(raw.players).slice(0, 60).map(p => ({
 		id: Number.isSafeInteger(p?.id) && p.id > 0 ? p.id : 0, name: text(p?.name, 24) || "Player", team: p?.team === 1 || p?.team === 2 ? p.team : 0,
-		cm: p?.cm >= 120 && p.cm <= 260 ? Math.round(p.cm * 10) / 10 : 0, hand: p?.hand === "Left" ? "Left" : p?.hand === "Right" ? "Right" : "",
+		cm: p?.cm >= 120 && p.cm <= 260 ? Math.round(p.cm * 10) / 10 : 0, hand: p?.hand === "Left" ? "Left" : p?.hand === "Right" ? "Right" : "", land: /^(?!ZZ|XX)[A-Z]{2}$/.test(p?.country) ? p.country : "",
 		sets: Object.fromEntries(Object.entries(p?.sets && !Array.isArray(p.sets) ? p.sets : {}).filter(([k, v]) => /^[1-9]$/.test(k) && Array.isArray(v)).map(([k, v]) => [k, Array.from({ length: 12 }, (_, i) => whole(v[i]))])),
 		from: count(Array.isArray(p?.from) ? {} : p?.from), shots: count(Array.isArray(p?.shots) ? {} : p?.shots),
 	}));
@@ -131,6 +131,7 @@ export class League extends DurableObject {
 		this.sql.exec("CREATE TABLE IF NOT EXISTS matches (id TEXT PRIMARY KEY, started INTEGER, updated INTEGER, state TEXT, listed INTEGER, head TEXT, doc TEXT)");
 		this.sql.exec("CREATE TABLE IF NOT EXISTS lines (match TEXT, player INTEGER, line TEXT, PRIMARY KEY (match, player))");
 		this.sql.exec("CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY, name TEXT, cm REAL, hand TEXT)");
+		this.sql.exec("CREATE TABLE IF NOT EXISTS lands (id INTEGER PRIMARY KEY, code TEXT)");
 		this.sql.exec("CREATE TABLE IF NOT EXISTS store (key TEXT PRIMARY KEY, value TEXT, at INTEGER)");
 		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
 	}
@@ -176,6 +177,8 @@ export class League extends DurableObject {
 			this.tell({ t: "gone", id: doc.id }); return { ok: true };
 		}
 		const known = this.read("league")?.value || (await this.league());
+		// a player's country (the flag on the game's leaderboard, as two letters): only for the players in the sheet, and never in a match
+		for (const p of doc.players) { if (p.id && p.land && known.players.some(x => x.id === p.id)) this.sql.exec("INSERT OR REPLACE INTO lands (id, code) VALUES (?, ?)", p.id, p.land); delete p.land; }
 		this.keep(doc, known);
 		for (const p of doc.players) if (p.id) this.sql.exec("INSERT INTO people (id, name, cm, hand) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, cm = CASE WHEN excluded.cm > 0 THEN excluded.cm ELSE cm END, hand = CASE WHEN excluded.hand <> '' THEN excluded.hand ELSE hand END", p.id, p.name, p.cm, p.hand);
 		if (doc.listed) this.tell(old && old.listed ? patch(old, doc) : { t: "new", head: this.head(doc) });
@@ -189,13 +192,13 @@ export class League extends DurableObject {
 		for (const p of doc.players) if (p.id && p.team) this.sql.exec("INSERT OR REPLACE INTO lines (match, player, line) VALUES (?, ?, ?)", doc.id, p.id, JSON.stringify({ team: p.team, sets: p.sets, from: p.from, shots: p.shots }));
 	}
 
-	// the league from the sheet, with what the game told about the players
+	// the league from the sheet, with what the game told about the players. Country: the sheet's if it has one ("-" shows none), else the game's
 	async league() {
 		const kept = this.read("league");
 		if (!kept) await this.refresh();
 		else if (Date.now() - kept.at > SHEET_AGE) this.ctx.waitUntil(this.refresh());
-		const league = this.read("league")?.value || { teams: [], players: [], schedule: [] }, people = Object.fromEntries(this.rows("SELECT * FROM people").map(p => [p.id, p])), pics = this.read("pics")?.value || {};
-		return { ...league, players: league.players.map(p => ({ ...p, cm: people[p.id]?.cm || 0, hand: people[p.id]?.hand || "", pic: pics[p.id] || "" })) };
+		const league = this.read("league")?.value || { teams: [], players: [], schedule: [] }, people = Object.fromEntries(this.rows("SELECT * FROM people").map(p => [p.id, p])), pics = this.read("pics")?.value || {}, lands = Object.fromEntries(this.rows("SELECT * FROM lands").map(p => [p.id, p.code]));
+		return { ...league, players: league.players.map(p => ({ ...p, cm: people[p.id]?.cm || 0, hand: people[p.id]?.hand || "", country: /^[-–—]$/.test(p.country) ? "" : p.country || lands[p.id] || "", pic: pics[p.id] || "" })) };
 	}
 	refresh() { return (this.busy ??= this.reload().catch(e => console.warn("sheet: " + e.message)).finally(() => { this.busy = null; })); }
 	async reload() {
