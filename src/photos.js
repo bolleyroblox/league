@@ -11,7 +11,7 @@
 // Object's alarm: ask, look again, fetch the pictures.
 import SCRIPT from "./photo-script.js"; // photo/photo.lua (build.py puts it there)
 
-const KIT = 1; // one higher = every photo is taken again (a new look for the kit)
+const KIT = 2; // one higher = every photo is taken again (a new look for the kit)
 const LOOK_AGE = 20 * 3600e3, URL_AGE = 24 * 3600e3, IDLE = 3600e3, STEP = 12e3, PAUSE = 90e3, GIVE_UP = 9 * 60e3; // milliseconds
 const BATCH = 5, TRIES = 3, MAX_A_DAY = 80, LOOKS_A_STEP = 30;
 const API = "https://apis.roblox.com/cloud/v2/";
@@ -22,6 +22,7 @@ export class Booth {
 	constructor(home) {
 		this.home = home; // (League: its database, settings and the people watching)
 		home.sql.exec("CREATE TABLE IF NOT EXISTS photos (id INTEGER PRIMARY KEY, look TEXT DEFAULT '', seen INTEGER DEFAULT 0, asset INTEGER DEFAULT 0, made TEXT DEFAULT '', url TEXT DEFAULT '', fresh INTEGER DEFAULT 0, tries INTEGER DEFAULT 0, tried INTEGER DEFAULT 0)");
+		try { home.sql.exec("ALTER TABLE photos ADD COLUMN aim TEXT DEFAULT ''"); } catch {} // (which photo the tries were for; there already after the first time)
 	}
 	get on() { return !!this.home.env.PHOTO_KEY && /^[1-9]\d*\/[1-9]\d*$/.test(this.home.env.BOOTH || ""); }
 	rows() { return Object.fromEntries(this.home.rows("SELECT * FROM photos").map(r => [r.id, r])); }
@@ -64,18 +65,19 @@ export class Booth {
 			const r = await this.ask(job.task), state = r.d?.state;
 			if (r.status === 200 && state === "COMPLETE") {
 				const list = r.d.output?.results?.[0], results = Array.isArray(list) ? list : [];
+				let problem = results.length ? "" : "no answer";
 				for (const j of job.jobs) {
 					const done = results.find(x => x?.id === j.id);
 					if (Number.isSafeInteger(done?.asset) && done.asset > 0) this.set(j.id, { asset: done.asset, made: j.want, url: "", fresh: 0, tries: 0 });
-					else console.warn("photo of " + j.id + ": " + String(done?.error || "no answer").slice(0, 200));
+					else { problem = j.id + ": " + String(done?.error || "no answer").slice(0, 200); console.warn("photo of " + problem); }
 				}
-				save({ task: "", jobs: [], problem: results.length ? "" : "no answer" });
+				save({ task: "", jobs: [], problem });
 				return 5000;
 			}
 			const over = now - job.at > GIVE_UP, gone = r.status === 404 || state === "FAILED" || state === "CANCELLED";
 			if (gone || over) {
 				console.warn("photo task: " + (state || r.status) + " " + String(r.d?.error?.message || "").slice(0, 300));
-				save({ task: "", jobs: [], problem: gone ? String(r.d?.error?.code || state || r.status) : "too slow" });
+				save({ task: "", jobs: [], problem: gone ? [r.d?.error?.code || state || r.status, String(r.d?.error?.message || "").slice(0, 240)].filter(Boolean).join(": ") : "too slow" });
 				return PAUSE;
 			}
 			return STEP;
@@ -84,7 +86,7 @@ export class Booth {
 		const waiting = await this.pictures(people, color);
 		const rows = this.rows(), today = Math.floor(now / 86400e3), taken = job.day === today ? job.taken || 0 : 0;
 		const due = people.map(p => ({ p, row: rows[p.id], want: this.want(p, color[p.team], rows[p.id]?.look) }))
-			.filter(x => x.want && x.row.made !== x.want && (x.row.tries < TRIES || now - x.row.tried > 86400e3)).slice(0, Math.max(0, Math.min(BATCH, MAX_A_DAY - taken)));
+			.filter(x => x.want && x.row.made !== x.want && (x.row.aim !== x.want || x.row.tries < TRIES || now - x.row.tried > 86400e3)).slice(0, Math.max(0, Math.min(BATCH, MAX_A_DAY - taken)));
 		if (!due.length) return waiting ? STEP : IDLE;
 
 		// (only numbers, yes / no and a colour's hex go into the script)
@@ -92,7 +94,7 @@ export class Booth {
 		const script = `local JOBS, PREVIEW = game:GetService("HttpService"):JSONDecode([==[${JSON.stringify(jobs.map(({ want, ...j }) => j))}]==]), nil\n${SCRIPT}`;
 		const [universe, place] = this.home.env.BOOTH.split("/"), r = await this.ask(`universes/${universe}/places/${place}/luau-execution-session-tasks`, { script, timeout: "280s" });
 		if (r.status === 200 && /^universes\/[\w/-]+$/.test(r.d?.path || "")) {
-			for (const { p, row } of due) this.set(p.id, { tries: now - row.tried > 86400e3 ? 1 : row.tries + 1, tried: now });
+			for (const { p, row, want } of due) this.set(p.id, { tries: row.aim !== want || now - row.tried > 86400e3 ? 1 : row.tries + 1, tried: now, aim: want });
 			save({ task: r.d.path, jobs: jobs.map(({ id, want }) => ({ id, want })), at: now, day: today, taken: taken + due.length, problem: "" });
 			return STEP;
 		}
