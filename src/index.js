@@ -4,12 +4,15 @@
 //   POST /api/feed            the game: one match document. Only with the password (secret LEAGUE_KEY, header X-League-Key)
 //   GET  /api/state?match=id  the league (teams and players from the Google Sheet), the matches, and one match in full
 //   GET  /api/player/<id>     a player's matches
+//   GET  /api/league          the teams' names and the players' ids, for the game (its league slots: Modules.Player.LeagueSlots)
+//   GET  /api/photos          how the photos that make themselves are doing (src/photos.js)
 //   GET  /api/live            WebSocket: { t: "hello" }, { t: "patch" }, { t: "gone" }, { t: "league" }
 //
 // Everything is in one Durable Object with its own small database. The sheet has the tabs Players, Teams and Matches; it's read again
 // when it's older than SHEET_AGE and someone looks. A match is listed when both its teams are in the sheet (by name, or because at
 // least half of its players are on that team's list), so test games never show up.
 import { DurableObject } from "cloudflare:workers";
+import { Booth } from "./photos.js";
 
 const SHEET_AGE = 5 * 60e3, PICS_AGE = 24 * 3600e3, IDS_AGE = 3600e3; // milliseconds
 const STOPPED = 5 * 60; // seconds without a word from the game: a live match shows as interrupted (it sends at least one a minute)
@@ -133,6 +136,7 @@ export class League extends DurableObject {
 		this.sql.exec("CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY, name TEXT, cm REAL, hand TEXT)");
 		this.sql.exec("CREATE TABLE IF NOT EXISTS lands (id INTEGER PRIMARY KEY, code TEXT)");
 		this.sql.exec("CREATE TABLE IF NOT EXISTS store (key TEXT PRIMARY KEY, value TEXT, at INTEGER)");
+		this.booth = new Booth(this);
 		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
 	}
 	rows(query, ...values) { return this.sql.exec(query, ...values).toArray(); }
@@ -153,6 +157,8 @@ export class League extends DurableObject {
 			pair[1].send(JSON.stringify({ t: "hello", live: this.rows("SELECT id, doc FROM matches WHERE state = 'live' AND listed = 1").map(r => [r.id, JSON.parse(r.doc).rev]) }));
 			return new Response(null, { status: 101, webSocket: pair[0] });
 		}
+		if (url.pathname === "/api/league") { const l = await this.league(); return json({ teams: l.teams.map(t => t.name), players: l.players.map(p => p.id).filter(Boolean) }); }
+		if (url.pathname === "/api/photos") return json(this.booth.status());
 		if (url.pathname === "/api/state") {
 			const league = await this.league(), id = url.searchParams.get("match") || "";
 			const [one] = id ? this.rows("SELECT doc, updated FROM matches WHERE id = ?", id) : [];
@@ -164,6 +170,16 @@ export class League extends DurableObject {
 	}
 	webSocketMessage() {} // (nobody has anything to say to us; "ping" is answered without waking up)
 	webSocketClose(ws, code) { try { ws.close(code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code) ? code : 1000); } catch {} }
+
+	// the photos' clock (src/photos.js). It also reads the sheet now and then, so a new player gets a photo even if nobody looks
+	async alarm() {
+		let wait = 3600e3;
+		try {
+			const kept = this.read("league"); if (!kept || Date.now() - kept.at > SHEET_AGE) await this.refresh();
+			wait = await this.booth.step();
+		} catch (e) { console.warn("photos: " + e.message); }
+		await this.ctx.storage.setAlarm(Date.now() + wait);
+	}
 
 	// a live match the game has stopped talking about (its server closed): interrupted
 	fresh(m) { return m.state === "live" && Date.now() / 1000 - m.updated > STOPPED ? { ...m, state: "stopped" } : m; }
@@ -197,8 +213,8 @@ export class League extends DurableObject {
 		const kept = this.read("league");
 		if (!kept) await this.refresh();
 		else if (Date.now() - kept.at > SHEET_AGE) this.ctx.waitUntil(this.refresh());
-		const league = this.read("league")?.value || { teams: [], players: [], schedule: [] }, people = Object.fromEntries(this.rows("SELECT * FROM people").map(p => [p.id, p])), pics = this.read("pics")?.value || {}, lands = Object.fromEntries(this.rows("SELECT * FROM lands").map(p => [p.id, p.code]));
-		return { ...league, players: league.players.map(p => ({ ...p, cm: people[p.id]?.cm || 0, hand: people[p.id]?.hand || "", country: /^[-–—]$/.test(p.country) ? "" : p.country || lands[p.id] || "", pic: pics[p.id] || "" })) };
+		const league = this.read("league")?.value || { teams: [], players: [], schedule: [] }, people = Object.fromEntries(this.rows("SELECT * FROM people").map(p => [p.id, p])), pics = this.read("pics")?.value || {}, lands = Object.fromEntries(this.rows("SELECT * FROM lands").map(p => [p.id, p.code])), photos = this.booth.urls(league);
+		return { ...league, players: league.players.map(p => ({ ...p, cm: people[p.id]?.cm || 0, hand: people[p.id]?.hand || "", country: /^[-–—]$/.test(p.country) ? "" : p.country || lands[p.id] || "", pic: pics[p.id] || "", photo: photos[p.id] || "" })) };
 	}
 	refresh() { return (this.busy ??= this.reload().catch(e => console.warn("sheet: " + e.message)).finally(() => { this.busy = null; })); }
 	async reload() {
@@ -211,7 +227,7 @@ export class League extends DurableObject {
 		}));
 		const league = readSheet(sources); if (!league.players.length) throw new Error("no players in the sheet: the last good list stays");
 		await this.identify(league);
-		this.write("league", league);
+		this.write("league", league); await this.booth.wake();
 		if (old && JSON.stringify(old.value) === JSON.stringify(league)) return;
 		// teams or players changed: the matches of late may belong to a team now
 		for (const r of this.rows("SELECT doc, updated FROM matches ORDER BY started DESC LIMIT 60")) this.keep(JSON.parse(r.doc), league, r.updated);

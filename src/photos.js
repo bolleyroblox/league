@@ -1,0 +1,137 @@
+// The players' photos, which make themselves (2026-12-27, the user: "is it possible for us to do the hands behind the pose one? like all
+// the time"). Nobody has to be playing. For a player in the sheet without a photo, or whose team colour, number, armband or avatar
+// changed:
+//   1. Roblox starts a server for the empty place "Bolley Photo Booth" and runs photo/photo.lua there (Open Cloud, Luau Execution).
+//      It dresses the posed body as the player and uploads it to the group as a model.
+//   2. Roblox makes a picture of every model by itself. That picture is the photo.
+// Until it's there the page shows the photo made by hand, or the player's normal Roblox picture.
+//
+// It needs BOOTH ("<universe id>/<place id>" of that place, wrangler.jsonc) and the secret PHOTO_KEY (an API key that can only run
+// scripts in that place and upload models, set in Cloudflare). Without them it does nothing. It moves in small steps on the Durable
+// Object's alarm: ask, look again, fetch the pictures.
+import SCRIPT from "./photo-script.js"; // photo/photo.lua (build.py puts it there)
+
+const KIT = 1; // one higher = every photo is taken again (a new look for the kit)
+const LOOK_AGE = 20 * 3600e3, URL_AGE = 24 * 3600e3, IDLE = 3600e3, STEP = 12e3, PAUSE = 90e3, GIVE_UP = 9 * 60e3; // milliseconds
+const BATCH = 5, TRIES = 3, MAX_A_DAY = 80, LOOKS_A_STEP = 30;
+const API = "https://apis.roblox.com/cloud/v2/";
+
+const fingerprint = async v => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)))].slice(0, 6).map(b => b.toString(16).padStart(2, "0")).join("");
+
+export class Booth {
+	constructor(home) {
+		this.home = home; // (League: its database, settings and the people watching)
+		home.sql.exec("CREATE TABLE IF NOT EXISTS photos (id INTEGER PRIMARY KEY, look TEXT DEFAULT '', seen INTEGER DEFAULT 0, asset INTEGER DEFAULT 0, made TEXT DEFAULT '', url TEXT DEFAULT '', fresh INTEGER DEFAULT 0, tries INTEGER DEFAULT 0, tried INTEGER DEFAULT 0)");
+	}
+	get on() { return !!this.home.env.PHOTO_KEY && /^[1-9]\d*\/[1-9]\d*$/.test(this.home.env.BOOTH || ""); }
+	rows() { return Object.fromEntries(this.home.rows("SELECT * FROM photos").map(r => [r.id, r])); }
+	set(id, values) {
+		this.home.sql.exec("INSERT OR IGNORE INTO photos (id) VALUES (?)", id);
+		for (const [k, v] of Object.entries(values)) this.home.sql.exec(`UPDATE photos SET ${k} = ? WHERE id = ?`, v, id); // (k: only from this file)
+	}
+	// everything a photo shows, as one word: another word = another photo
+	want(p, color, look) { return look && [KIT, color, p.n ?? "", p.captain ? 1 : 0, look].join("|"); }
+	// { player id: photo } for the page, only the ones that are still right
+	urls(league) {
+		if (!this.on) return {};
+		const rows = this.rows(), color = Object.fromEntries(league.teams.map(t => [t.short, t.color]));
+		return Object.fromEntries(league.players.filter(p => rows[p.id]?.url && rows[p.id].made === this.want(p, color[p.team], rows[p.id].look)).map(p => [p.id, rows[p.id].url]));
+	}
+	async wake(wait = 1000) { if (!this.on) return; const at = await this.home.ctx.storage.getAlarm(); if (at === null || at > Date.now() + wait) await this.home.ctx.storage.setAlarm(Date.now() + wait); }
+
+	status() {
+		const job = this.home.read("booth")?.value || {}, league = this.home.read("league")?.value || { teams: [], players: [] };
+		return { on: this.on, players: league.players.length, photos: Object.keys(this.urls(league)).length, busy: !!job.task, problem: job.problem || "" };
+	}
+
+	async ask(path, body) {
+		try {
+			const r = await fetch(API + path, { method: body ? "POST" : "GET", headers: { "x-api-key": this.home.env.PHOTO_KEY, ...(body && { "Content-Type": "application/json" }) }, ...(body && { body: JSON.stringify(body) }) });
+			let d = null; try { d = await r.json(); } catch {}
+			return { status: r.status, d };
+		} catch { return { status: 0, d: null }; }
+	}
+
+	// one step; gives back how long to wait for the next
+	async step() {
+		if (!this.on) return IDLE;
+		const league = this.home.read("league")?.value; if (!league) return IDLE;
+		const people = league.players.filter(p => p.id), color = Object.fromEntries(league.teams.map(t => [t.short, t.color]));
+		await this.looks(people);
+		const job = this.home.read("booth")?.value || {}, now = Date.now(), save = v => this.home.write("booth", { ...job, ...v });
+
+		if (job.task) {
+			const r = await this.ask(job.task), state = r.d?.state;
+			if (r.status === 200 && state === "COMPLETE") {
+				const list = r.d.output?.results?.[0], results = Array.isArray(list) ? list : [];
+				for (const j of job.jobs) {
+					const done = results.find(x => x?.id === j.id);
+					if (Number.isSafeInteger(done?.asset) && done.asset > 0) this.set(j.id, { asset: done.asset, made: j.want, url: "", fresh: 0, tries: 0 });
+					else console.warn("photo of " + j.id + ": " + String(done?.error || "no answer").slice(0, 200));
+				}
+				save({ task: "", jobs: [], problem: results.length ? "" : "no answer" });
+				return 5000;
+			}
+			const over = now - job.at > GIVE_UP, gone = r.status === 404 || state === "FAILED" || state === "CANCELLED";
+			if (gone || over) {
+				console.warn("photo task: " + (state || r.status) + " " + String(r.d?.error?.message || "").slice(0, 300));
+				save({ task: "", jobs: [], problem: gone ? String(r.d?.error?.code || state || r.status) : "too slow" });
+				return PAUSE;
+			}
+			return STEP;
+		}
+
+		const waiting = await this.pictures(people, color);
+		const rows = this.rows(), today = Math.floor(now / 86400e3), taken = job.day === today ? job.taken || 0 : 0;
+		const due = people.map(p => ({ p, row: rows[p.id], want: this.want(p, color[p.team], rows[p.id]?.look) }))
+			.filter(x => x.want && x.row.made !== x.want && (x.row.tries < TRIES || now - x.row.tried > 86400e3)).slice(0, Math.max(0, Math.min(BATCH, MAX_A_DAY - taken)));
+		if (!due.length) return waiting ? STEP : IDLE;
+
+		// (only numbers, yes / no and a colour's hex go into the script)
+		const jobs = due.map(({ p, want }) => ({ id: p.id, ...(p.n !== null && { n: p.n }), captain: !!p.captain, color: color[p.team].replace("#", ""), want }));
+		const script = `local JOBS, PREVIEW = game:GetService("HttpService"):JSONDecode([==[${JSON.stringify(jobs.map(({ want, ...j }) => j))}]==]), nil\n${SCRIPT}`;
+		const [universe, place] = this.home.env.BOOTH.split("/"), r = await this.ask(`universes/${universe}/places/${place}/luau-execution-session-tasks`, { script, timeout: "280s" });
+		if (r.status === 200 && /^universes\/[\w/-]+$/.test(r.d?.path || "")) {
+			for (const { p, row } of due) this.set(p.id, { tries: now - row.tried > 86400e3 ? 1 : row.tries + 1, tried: now });
+			save({ task: r.d.path, jobs: jobs.map(({ id, want }) => ({ id, want })), at: now, day: today, taken: taken + due.length, problem: "" });
+			return STEP;
+		}
+		console.warn("photo task not started: " + r.status + " " + JSON.stringify(r.d || "").slice(0, 300));
+		save({ problem: "not started: " + r.status });
+		return r.status === 429 || r.status === 0 || r.status >= 500 ? PAUSE : IDLE; // (busy, or the key isn't right)
+	}
+
+	// what everyone wears now (public, no key): asked about once a day each
+	async looks(people) {
+		const rows = this.rows(), now = Date.now();
+		await Promise.all(people.filter(p => !rows[p.id] || now - rows[p.id].seen > LOOK_AGE).slice(0, LOOKS_A_STEP).map(async p => {
+			try {
+				const r = await fetch(`https://avatar.roblox.com/v1/users/${p.id}/avatar`); if (!r.ok) throw new Error(r.status);
+				const d = await r.json(), look = await fingerprint(JSON.stringify([(d.assets || []).map(a => a.id).sort((a, b) => a - b), Object.entries(d.bodyColors || {}).sort()]));
+				this.set(p.id, { look, seen: now });
+			} catch (e) { this.set(p.id, { seen: now - LOOK_AGE + 600e3 }); console.warn("avatar of " + p.id + ": " + e.message); } // (again in ten minutes)
+		}));
+	}
+
+	// Roblox's pictures of the models: the new ones, and once a day all of them (their addresses change). true = some aren't ready
+	async pictures(people, color) {
+		const rows = this.rows(), now = Date.now(), ask = people.map(p => rows[p.id]).filter(r => r?.asset && (!r.url || now - r.fresh > URL_AGE));
+		if (!ask.length) return false;
+		let news = false, waiting = false;
+		for (let i = 0; i < ask.length; i += 50) {
+			try {
+				const part = ask.slice(i, i + 50), r = await fetch(`https://thumbnails.roblox.com/v1/assets?size=700x700&format=Png&isCircular=false&assetIds=${part.map(x => x.asset).join(",")}`);
+				if (!r.ok) throw new Error(r.status);
+				const got = Object.fromEntries(((await r.json()).data || []).map(d => [d.targetId, d]));
+				for (const x of part) {
+					const d = got[x.asset];
+					if (d?.state === "Completed" && /^https:\/\/[\w.-]+\.rbxcdn\.com\//.test(d.imageUrl || "")) { news ||= !x.url; this.set(x.id, { url: d.imageUrl, fresh: now }); }
+					else if (d?.state === "Blocked") { console.warn("photo of " + x.id + " was blocked"); this.set(x.id, { asset: 0, url: "" }); news ||= !!x.url; }
+					else if (!x.url) waiting = true;
+				}
+			} catch (e) { console.warn("photo pictures: " + e.message); waiting = true; }
+		}
+		if (news) this.home.tell({ t: "league" });
+		return waiting;
+	}
+}
