@@ -140,7 +140,8 @@ const S = { league: { teams: [], players: [], schedule: [] }, matches: [], docs:
 const team = short => S.league.teams.find(t => t.short === short), roster = short => S.league.players.filter(p => p.team === short);
 const day = (t, year) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(year && { year: 'numeric' }) }), clock = t => new Date(t * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const isLive = m => m.state === 'live', byNumber = (a, b) => !!b.captain - !!a.captain || (a.n ?? 999) - (b.n ?? 999) || a.name.localeCompare(b.name);
-const person = r => ({ id: r.id, name: r.user, n: r.n, pos: r.pos, captain: r.captain, country: r.country, cm: r.cm, hand: r.hand, pic: r.pic, sets: {}, from: {}, shots: {}, k: 0 });
+const LANDS = new Intl.DisplayNames(['en'], { type: 'region' }), land = c => (/^[A-Z]{2}$/.test(c) ? LANDS.of(c) : c); // (the game sends two letters)
+const person = r => ({ id: r.id, name: r.user, n: r.n, pos: r.pos, captain: r.captain, country: land(r.country), cm: r.cm, hand: r.hand, pic: r.pic, sets: {}, from: {}, shots: {}, k: 0 });
 
 // a match as the pages use it: both teams' players, with what the sheet knows about them
 function view(doc) {
