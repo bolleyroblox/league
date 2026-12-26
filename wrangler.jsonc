@@ -7,5 +7,5 @@
 	"assets": { "directory": "./public/", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
 	"durable_objects": { "bindings": [{ "name": "LEAGUE", "class_name": "League" }] },
 	"exports": { "League": { "type": "durable-object", "storage": "sqlite" } },
-	"vars": { "SHEET": "https://docs.google.com/spreadsheets/d/16DcVT_vOUL96t5NUN512_hXThtE9Ni9r6r4sPhwSXj4/gviz/tq?tqx=out:csv&headers=1&sheet=" }
+	"vars": { "SHEET": "https://docs.google.com/spreadsheets/d/16DcVT_vOUL96t5NUN512_hXThtE9Ni9r6r4sPhwSXj4/gviz/tq?tqx=out:csv&headers=1&sheet=", "BOOTH": "10795239298/110269275654473" } // BOOTH: "<universe id>/<place id>" of the photo booth (src/photos.js), with the secret PHOTO_KEY
 }
