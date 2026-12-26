@@ -2,6 +2,7 @@
 // tells everyone who has the page open what changed.
 //
 //   POST /api/feed            the game: one match document. Only with the password (secret LEAGUE_KEY, header X-League-Key)
+//   POST /api/players         the game: listed players' height, hand, reaches and country (Stats.PlayerCards), with the password too
 //   GET  /api/state?match=id  the league (teams and players from the Google Sheet), the matches, and one match in full
 //   GET  /api/player/<id>     a player's matches
 //   GET  /api/league          the teams' names and the players' ids, for the game (its league slots: Modules.Player.LeagueSlots)
@@ -33,7 +34,7 @@ export default {
 	async fetch(request, env) {
 		const url = new URL(request.url);
 		if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
-		if (url.pathname === "/api/feed") {
+		if (url.pathname === "/api/feed" || url.pathname === "/api/players") {
 			if (request.method !== "POST") return json({ error: "POST only" }, 405);
 			if (!env.LEAGUE_KEY || !(await same(request.headers.get("X-League-Key") || "", env.LEAGUE_KEY))) return json({ error: "wrong password" }, 403);
 			if (Number(request.headers.get("Content-Length") || 0) > MAX_BODY) return json({ error: "too big" }, 413);
@@ -66,6 +67,14 @@ export function clean(raw) {
 	const over = doc.state === "live" ? doc.sets.slice(0, -1) : doc.sets;
 	doc.won = [over.filter(s => s[0] > s[1]).length, over.filter(s => s[1] > s[0]).length];
 	return doc;
+}
+
+// what the game says about players: { v: 1, players: [{ id, cm, hand, spike, block, league, country }] }
+export function cards(raw) {
+	if (!raw || raw.v !== 1 || !Array.isArray(raw.players)) return null;
+	const size = (v, from, to) => (v >= from && v <= to ? Math.round(v) : 0);
+	return raw.players.slice(0, 100).filter(p => Number.isSafeInteger(p?.id) && p.id > 0 && size(p.cm, 120, 260)).map(p => ({ id: p.id, cm: size(p.cm, 120, 260), hand: p.hand === "Left" ? "Left" : p.hand === "Right" ? "Right" : "",
+		spike: size(p.spike, 150, 450), block: size(p.block, 150, 450), league: p.league === true ? 1 : 0, land: /^(?!ZZ|XX)[A-Z]{2}$/.test(p.country) ? p.country : "" }));
 }
 
 // a CSV file as rows of cells (quotes, commas and line breaks inside quotes)
@@ -136,6 +145,7 @@ export class League extends DurableObject {
 		this.sql.exec("CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY, name TEXT, cm REAL, hand TEXT)");
 		this.sql.exec("CREATE TABLE IF NOT EXISTS lands (id INTEGER PRIMARY KEY, code TEXT)");
 		this.sql.exec("CREATE TABLE IF NOT EXISTS store (key TEXT PRIMARY KEY, value TEXT, at INTEGER)");
+		this.sql.exec("CREATE TABLE IF NOT EXISTS cards (id INTEGER PRIMARY KEY, card TEXT)");
 		this.booth = new Booth(this);
 		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
 	}
@@ -150,6 +160,11 @@ export class League extends DurableObject {
 			const body = await request.text(); if (body.length > MAX_BODY) return json({ error: "too big" }, 413);
 			let doc = null; try { doc = clean(JSON.parse(body)); } catch {}
 			return doc ? json(await this.feed(doc)) : json({ error: "not a match" }, 400);
+		}
+		if (url.pathname === "/api/players") {
+			const body = await request.text(); if (body.length > MAX_BODY) return json({ error: "too big" }, 413);
+			let list = null; try { list = cards(JSON.parse(body)); } catch {}
+			return list ? json(await this.people(list)) : json({ error: "not players" }, 400);
 		}
 		if (url.pathname === "/api/live") {
 			if (request.headers.get("Upgrade") !== "websocket") return json({ error: "WebSocket only" }, 426);
@@ -200,6 +215,17 @@ export class League extends DurableObject {
 		if (doc.listed) this.tell(old && old.listed ? patch(old, doc) : { t: "new", head: this.head(doc) });
 		return { ok: true, listed: doc.listed };
 	}
+	// their league slot's numbers, or (league: 0) the slot they're on while they haven't picked one. Only for players in the sheet
+	async people(list) {
+		const known = this.read("league")?.value || (await this.league()), had = Object.fromEntries(this.rows("SELECT * FROM cards").map(r => [r.id, r.card])); let news = 0;
+		for (const { id, land, ...card } of list.filter(p => known.players.some(x => x.id === p.id))) {
+			const text = JSON.stringify(card);
+			if (land) this.sql.exec("INSERT OR REPLACE INTO lands (id, code) VALUES (?, ?)", id, land);
+			if (text !== had[id]) { news++; this.sql.exec("INSERT OR REPLACE INTO cards (id, card) VALUES (?, ?)", id, text); }
+		}
+		if (news) this.tell({ t: "league" });
+		return { ok: true, news };
+	}
 	head(doc) { const { id, rev, state, started, arena, teams, sets, set, serving, won, reliable } = doc; return { id, rev, state, started, arena, teams, sets, set, serving, won, reliable, updated: Math.round(Date.now() / 1000) }; }
 	keep(doc, league, updated = Math.round(Date.now() / 1000)) {
 		const at = place(doc, league); doc.teams.forEach((t, i) => { t.short = at[i] || ""; });
@@ -213,8 +239,8 @@ export class League extends DurableObject {
 		const kept = this.read("league");
 		if (!kept) await this.refresh();
 		else if (Date.now() - kept.at > SHEET_AGE) this.ctx.waitUntil(this.refresh());
-		const league = this.read("league")?.value || { teams: [], players: [], schedule: [] }, people = Object.fromEntries(this.rows("SELECT * FROM people").map(p => [p.id, p])), pics = this.read("pics")?.value || {}, lands = Object.fromEntries(this.rows("SELECT * FROM lands").map(p => [p.id, p.code])), photos = this.booth.urls(league);
-		return { ...league, players: league.players.map(p => ({ ...p, cm: people[p.id]?.cm || 0, hand: people[p.id]?.hand || "", country: /^[-–—]$/.test(p.country) ? "" : p.country || lands[p.id] || "", pic: pics[p.id] || "", photo: photos[p.id] || "" })) };
+		const league = this.read("league")?.value || { teams: [], players: [], schedule: [] }, people = Object.fromEntries(this.rows("SELECT * FROM people").map(p => [p.id, p])), pics = this.read("pics")?.value || {}, lands = Object.fromEntries(this.rows("SELECT * FROM lands").map(p => [p.id, p.code])), photos = this.booth.urls(league), cards = Object.fromEntries(this.rows("SELECT * FROM cards").map(r => [r.id, JSON.parse(r.card)]));
+		return { ...league, players: league.players.map(p => ({ ...p, cm: cards[p.id]?.cm || people[p.id]?.cm || 0, hand: cards[p.id]?.hand || people[p.id]?.hand || "", spike: cards[p.id]?.spike || 0, block: cards[p.id]?.block || 0, sure: cards[p.id]?.league === 1, country: /^[-–—]$/.test(p.country) ? "" : p.country || lands[p.id] || "", pic: pics[p.id] || "", photo: photos[p.id] || "" })) };
 	}
 	refresh() { return (this.busy ??= this.reload().catch(e => console.warn("sheet: " + e.message)).finally(() => { this.busy = null; })); }
 	async reload() {
