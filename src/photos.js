@@ -33,10 +33,13 @@ export class Booth {
 	// everything a photo shows, as one word: another word = another photo
 	want(p, color, look) { return look && [KIT, color, p.n ?? "", p.captain ? 1 : 0, look].join("|"); }
 	// { player id: photo } for the page, only the ones that are still right
-	urls(league) {
+	urls(league) { return this.right(league, "url"); }
+	// { player id: the uploaded model } for the game's locker room (Player.LeagueTeams puts those players in it)
+	models(league) { return this.right(league, "asset"); }
+	right(league, what) {
 		if (!this.on) return {};
 		const rows = this.rows(), color = Object.fromEntries(league.teams.map(t => [t.short, t.color]));
-		return Object.fromEntries(league.players.filter(p => rows[p.id]?.url && rows[p.id].made === this.want(p, color[p.team], rows[p.id].look)).map(p => [p.id, rows[p.id].url]));
+		return Object.fromEntries(league.players.filter(p => rows[p.id]?.[what] && rows[p.id].made === this.want(p, color[p.team], rows[p.id].look)).map(p => [p.id, rows[p.id][what]]));
 	}
 	async wake(wait = 1000) { if (!this.on) return; const at = await this.home.ctx.storage.getAlarm(); if (at === null || at > Date.now() + wait) await this.home.ctx.storage.setAlarm(Date.now() + wait); }
 
