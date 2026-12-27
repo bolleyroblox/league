@@ -17,10 +17,9 @@ local OFF = { BodyFrontAttachment = true, LeftCollarAttachment = true, NeckAttac
 -- accessories on Bolley's body: 1.3 times the size on the head, elsewhere only stretched upward (measured on 39 of them)
 local HEAD, REST = Vector3.one * 1.3, Vector3.new(1, 1.95, 1)
 
--- the game's own letters (Character.KitPrint FONT): white digits { left, top, width, height }, and where the chest and shorts numbers go
+-- the game's own letters (Character.KitPrint FONT): white digits { left, top, width, height }, and where the chest number goes
 local FONT, CELLS = 134329863123369, { [0] = { 16, 12, 94, 240 }, { 134, 12, 67, 240 }, { 225, 12, 93, 240 }, { 342, 12, 92, 240 }, { 458, 12, 93, 240 }, { 575, 12, 94, 240 }, { 693, 12, 94, 240 }, { 16, 264, 91, 240 }, { 131, 264, 93, 240 }, { 248, 264, 94, 240 } }
 local CHEST = { Middle = 120.5, Top = 408, Height = 84, Gap = 6, Most = 150 }
-local SHORTS = { Middle = 140.5, Top = 321, Height = 41, Gap = 3, Most = 46 }
 
 local template = InsertService:LoadAsset(BODY):FindFirstChild("LeagueBody", true)
 local logo = AssetService:CreateEditableImageAsync(Content.fromAssetId(LOGO))
@@ -200,9 +199,9 @@ end
 -- the pictures of that player's own kit
 local blanks = {}
 local function realKit(job)
-	local torso, rightArm, leftArm, rightLeg, leftLeg = table.unpack(job.kit)
+	local torso, rightArm, leftArm = table.unpack(job.kit)
 	local ink = if job.ink then Color3.fromHex(job.ink) else inkFor(read(torso))
-	for _, id in { rightArm, leftArm, leftLeg } do blanks[id] = blanks[id] or printed(id, function() end) end
+	for _, id in { rightArm, leftArm } do blanks[id] = blanks[id] or printed(id, function() end) end
 	local front = printed(torso, function(pixels, size)
 		if not job.n then return end
 		local wide = number(pixels, size, CHEST, job.n, ink)
@@ -215,8 +214,8 @@ local function realKit(job)
 			end
 		end
 	end)
-	local leg = printed(rightLeg, function(pixels, size) if job.n then number(pixels, size, SHORTS, job.n, ink) end end)
-	return { Torso = front, RightArm = blanks[rightArm], LeftArm = blanks[leftArm], RightLeg = leg, LeftLeg = blanks[leftLeg] }
+	-- (the legs' pictures stay out: a sliver of thigh is all a photo shows, in the shorts' colour, and every picture more takes Roblox seconds to upload)
+	return { Torso = front, RightArm = blanks[rightArm], LeftArm = blanks[leftArm] }
 end
 
 -- A kit's picture goes straight onto the body, so a sleeve bends with the arm: where it's see-through, the skin is painted in.
