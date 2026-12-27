@@ -6,7 +6,7 @@
 //   GET  /api/state?match=id  the league (teams and players from the Google Sheet), the matches, and one match in full
 //   GET  /api/player/<id>     a player's matches
 //   GET  /api/team/<short>    a team's attacks and receives over its finished matches; /photo: its own photo (src/team-photos.js)
-//   GET  /api/league          the teams' names and the players' ids, for the game (its league slots: Modules.Player.LeagueSlots)
+//   GET  /api/league          the teams' names, the players' ids and their number and team, for the game (Modules.Player.LeagueSlots)
 //   GET  /api/photos          how the photos that make themselves are doing (src/photos.js)
 //   GET  /api/live            WebSocket: { t: "hello" }, { t: "patch" }, { t: "gone" }, { t: "league" }
 //
@@ -174,7 +174,7 @@ export class League extends DurableObject {
 			pair[1].send(JSON.stringify({ t: "hello", live: this.rows("SELECT id, doc FROM matches WHERE state = 'live' AND listed = 1").map(r => [r.id, JSON.parse(r.doc).rev]) }));
 			return new Response(null, { status: 101, webSocket: pair[0] });
 		}
-		if (url.pathname === "/api/league") { const l = await this.league(); return json({ teams: l.teams.map(t => t.name), players: l.players.map(p => p.id).filter(Boolean) }); }
+		if (url.pathname === "/api/league") { const l = await this.league(); return json({ teams: l.teams.map(t => t.name), players: l.players.map(p => p.id).filter(Boolean), shirts: Object.fromEntries(l.players.filter(p => p.id).map(p => [p.id, [p.n, p.team]])) }); }
 		if (url.pathname === "/api/photos") return json({ ...this.booth.status(), teams: this.album.status() });
 		if (url.pathname === "/api/state") {
 			const league = await this.league(), id = url.searchParams.get("match") || "";
