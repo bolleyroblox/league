@@ -5,6 +5,7 @@
 //   POST /api/players         the game: listed players' height, hand, reaches and country (Stats.PlayerCards), with the password too
 //   GET  /api/state?match=id  the league (teams and players from the Google Sheet), the matches, and one match in full
 //   GET  /api/player/<id>     a player's matches
+//   GET  /api/team/<short>    a team's attacks and receives over its finished matches; /photo: its own photo (src/team-photos.js)
 //   GET  /api/league          the teams' names and the players' ids, for the game (its league slots: Modules.Player.LeagueSlots)
 //   GET  /api/photos          how the photos that make themselves are doing (src/photos.js)
 //   GET  /api/live            WebSocket: { t: "hello" }, { t: "patch" }, { t: "gone" }, { t: "league" }
@@ -14,6 +15,7 @@
 // least half of its players are on that team's list), so test games never show up.
 import { DurableObject } from "cloudflare:workers";
 import { Booth } from "./photos.js";
+import { Album } from "./team-photos.js";
 
 const SHEET_AGE = 60e3, PICS_AGE = 24 * 3600e3, IDS_AGE = 3600e3; // milliseconds
 const STOPPED = 5 * 60; // seconds without a word from the game: a live match shows as interrupted (it sends at least one a minute)
@@ -93,7 +95,7 @@ export function csv(source) {
 // rows as objects by what the headings start with ("Roblox username" -> username)
 export function table(source, wanted) {
 	const [head = [], ...rows] = csv(source), at = Object.fromEntries(Object.entries(wanted).map(([k, words]) => [k, head.findIndex(h => words.some(w => h.trim().toLowerCase().includes(w)))]));
-	return rows.map(r => Object.fromEntries(Object.entries(at).map(([k, i]) => [k, i < 0 ? "" : text(r[i], 60)])));
+	return rows.map(r => Object.fromEntries(Object.entries(at).map(([k, i]) => [k, i < 0 ? "" : text(r[i], k === "photo" ? 1000 : 60)])));
 }
 export function readSheet(sources) {
 	const teams = [], byName = {}, key = s => s.toLowerCase().replace(/\s+/g, " ");
@@ -102,10 +104,10 @@ export function readSheet(sources) {
 		if (byName[key(name)]) return byName[key(name)];
 		let short = (row.short || name.split(/\s+/)[0]).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4) || "TEAM"; const base = short;
 		for (let n = 2; teams.some(t => t.short === short); n++) short = base.slice(0, 3) + n;
-		const team = { name, short, color: colour(row.color) || COLORS[teams.length % COLORS.length], coach: row.coach || "" };
+		const team = { name, short, color: colour(row.color) || COLORS[teams.length % COLORS.length], coach: row.coach || "", photo: row.photo || "" };
 		teams.push(team); byName[key(name)] = team; return team;
 	};
-	for (const r of table(sources.Teams, { name: ["team"], short: ["short"], color: ["colo"], coach: ["coach"] })) add(r.name, r);
+	for (const r of table(sources.Teams, { name: ["team"], short: ["short"], color: ["colo"], coach: ["coach"], photo: ["photo", "picture"] })) add(r.name, r);
 	const players = [], seen = new Set();
 	for (const r of table(sources.Players, { team: ["team"], user: ["user", "name"], number: ["number", "jersey"], pos: ["position"], captain: ["captain"], country: ["country"] })) {
 		const user = r.user.replace(/^@/, ""), team = add(r.team);
@@ -146,7 +148,7 @@ export class League extends DurableObject {
 		this.sql.exec("CREATE TABLE IF NOT EXISTS lands (id INTEGER PRIMARY KEY, code TEXT)");
 		this.sql.exec("CREATE TABLE IF NOT EXISTS store (key TEXT PRIMARY KEY, value TEXT, at INTEGER)");
 		this.sql.exec("CREATE TABLE IF NOT EXISTS cards (id INTEGER PRIMARY KEY, card TEXT)");
-		this.booth = new Booth(this);
+		this.booth = new Booth(this); this.album = new Album(this);
 		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
 	}
 	rows(query, ...values) { return this.sql.exec(query, ...values).toArray(); }
@@ -173,7 +175,7 @@ export class League extends DurableObject {
 			return new Response(null, { status: 101, webSocket: pair[0] });
 		}
 		if (url.pathname === "/api/league") { const l = await this.league(); return json({ teams: l.teams.map(t => t.name), players: l.players.map(p => p.id).filter(Boolean) }); }
-		if (url.pathname === "/api/photos") return json(this.booth.status());
+		if (url.pathname === "/api/photos") return json({ ...this.booth.status(), teams: this.album.status() });
 		if (url.pathname === "/api/state") {
 			const league = await this.league(), id = url.searchParams.get("match") || "";
 			const [one] = id ? this.rows("SELECT doc, updated FROM matches WHERE id = ?", id) : [];
@@ -181,6 +183,8 @@ export class League extends DurableObject {
 		}
 		const player = /^\/api\/player\/(\d{1,16})$/.exec(url.pathname);
 		if (player) return json({ log: this.rows("SELECT m.head, m.updated, l.line FROM lines l JOIN matches m ON m.id = l.match WHERE l.player = ? AND m.listed = 1 ORDER BY m.started DESC LIMIT 100", Number(player[1])).map(r => ({ match: this.fresh({ ...JSON.parse(r.head), updated: r.updated }), ...JSON.parse(r.line) })) });
+		const club = /^\/api\/team\/([A-Z0-9]{1,4})(\/photo)?$/.exec(url.pathname);
+		if (club) return (club[2] ? this.album.serve(club[1]) : json(this.totals(club[1]))) || json({ error: "no photo" }, 404);
 		return json({ error: "not found" }, 404);
 	}
 	webSocketMessage() {} // (nobody has anything to say to us; "ping" is answered without waking up)
@@ -194,6 +198,17 @@ export class League extends DurableObject {
 			wait = await this.booth.step();
 		} catch (e) { console.warn("photos: " + e.message); }
 		await this.ctx.storage.setAlarm(Date.now() + wait);
+	}
+
+	// a team's attacks and receives over its finished matches (what the page can't add up from the matches' heads)
+	totals(short) {
+		const sum = { att: 0, kill: 0, rec: 0, good: 0 }, at = { rec: 3, good: 4, att: 7, kill: 8 }; // (where they are in a player's line: Stats.MatchFeed)
+		const ids = this.rows("SELECT id, head FROM matches WHERE listed = 1 AND state = 'final'").filter(r => JSON.parse(r.head).teams.some(t => t.short === short)).map(r => r.id);
+		for (const id of ids) {
+			const doc = JSON.parse(this.rows("SELECT doc FROM matches WHERE id = ?", id)[0].doc), side = doc.teams.findIndex(t => t.short === short) + 1;
+			for (const p of doc.players) if (p.team === side) for (const line of Object.values(p.sets)) for (const k in at) sum[k] += line[at[k]] || 0;
+		}
+		return sum;
 	}
 
 	// a live match the game has stopped talking about (its server closed): interrupted
@@ -240,7 +255,8 @@ export class League extends DurableObject {
 		if (!kept) await this.refresh();
 		else if (Date.now() - kept.at > SHEET_AGE) this.ctx.waitUntil(this.refresh());
 		const league = this.read("league")?.value || { teams: [], players: [], schedule: [] }, people = Object.fromEntries(this.rows("SELECT * FROM people").map(p => [p.id, p])), pics = this.read("pics")?.value || {}, lands = Object.fromEntries(this.rows("SELECT * FROM lands").map(p => [p.id, p.code])), photos = this.booth.urls(league), cards = Object.fromEntries(this.rows("SELECT * FROM cards").map(r => [r.id, JSON.parse(r.card)]));
-		return { ...league, players: league.players.map(p => ({ ...p, cm: cards[p.id]?.cm || people[p.id]?.cm || 0, hand: cards[p.id]?.hand || people[p.id]?.hand || "", spike: cards[p.id]?.spike || 0, block: cards[p.id]?.block || 0, sure: cards[p.id]?.league === 1, country: /^[-–—]$/.test(p.country) ? "" : p.country || lands[p.id] || "", pic: pics[p.id] || "", photo: photos[p.id] || "" })) };
+		const album = this.album.all();
+		return { ...league, teams: league.teams.map(t => ({ ...t, photo: this.album.url(album[t.short]) })), players: league.players.map(p => ({ ...p, cm: cards[p.id]?.cm || people[p.id]?.cm || 0, hand: cards[p.id]?.hand || people[p.id]?.hand || "", spike: cards[p.id]?.spike || 0, block: cards[p.id]?.block || 0, sure: cards[p.id]?.league === 1, country: /^[-–—]$/.test(p.country) ? "" : p.country || lands[p.id] || "", pic: pics[p.id] || "", photo: photos[p.id] || "" })) };
 	}
 	refresh() { return (this.busy ??= this.reload().catch(e => console.warn("sheet: " + e.message)).finally(() => { this.busy = null; })); }
 	async reload() {
@@ -254,6 +270,7 @@ export class League extends DurableObject {
 		const league = readSheet(sources); if (!league.players.length) throw new Error("no players in the sheet: the last good list stays");
 		await this.identify(league);
 		this.write("league", league); await this.booth.wake();
+		this.ctx.waitUntil(this.album.check(league.teams));
 		if (old && JSON.stringify(old.value) === JSON.stringify(league)) return;
 		// teams or players changed: the matches of late may belong to a team now
 		for (const r of this.rows("SELECT doc, updated FROM matches ORDER BY started DESC LIMIT 60")) this.keep(JSON.parse(r.doc), league, r.updated);
