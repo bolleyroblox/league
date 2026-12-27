@@ -6,7 +6,7 @@
 //   GET  /api/state?match=id  the league (teams and players from the Google Sheet), the matches, and one match in full
 //   GET  /api/player/<id>     a player's matches
 //   GET  /api/team/<short>    a team's attacks and receives over its finished matches; /photo: its own photo (src/team-photos.js)
-//   GET  /api/league          the teams' names, the players' ids and shirts { id: [number, team, name, cm, the photo's model] }, for the game (Modules.Player.LeagueSlots, LeagueTeams)
+//   GET  /api/league          the teams' names, the players' ids and shirts { id: [number, team, name, cm, the photo's model] } and kits { team: [name, five picture ids, colour] }, for the game (Modules.Player.LeagueSlots, LeagueTeams, TeamKits)
 //   GET  /api/photos          how the photos that make themselves are doing (src/photos.js)
 //   GET  /api/live            WebSocket: { t: "hello" }, { t: "patch" }, { t: "gone" }, { t: "league" }
 //
@@ -95,7 +95,13 @@ export function csv(source) {
 // rows as objects by what the headings start with ("Roblox username" -> username)
 export function table(source, wanted) {
 	const [head = [], ...rows] = csv(source), at = Object.fromEntries(Object.entries(wanted).map(([k, words]) => [k, head.findIndex(h => words.some(w => h.trim().toLowerCase().includes(w)))]));
-	return rows.map(r => Object.fromEntries(Object.entries(at).map(([k, i]) => [k, i < 0 ? "" : text(r[i], k === "photo" ? 1000 : 60)])));
+	return rows.map(r => Object.fromEntries(Object.entries(at).map(([k, i]) => [k, i < 0 ? "" : text(r[i], k === "photo" || k === "kit" ? 1000 : 60)])));
+}
+// the Teams tab's Kit: the blank kit's five pictures (torso, right arm, left arm, right leg, left leg: Roblox image ids) and, if wanted,
+// the colour of the names and numbers (#ffd23c). The game prints the rest (Modules.Player.TeamKits)
+function kitOf(cell = "") {
+	const ink = cell.match(/#[0-9a-f]{6}\b/i)?.[0] || "", ids = (cell.replace(ink, "").match(/\d{6,16}/g) || []).map(Number);
+	return ids.length === 5 ? [ids, ink] : null;
 }
 export function readSheet(sources) {
 	const teams = [], byName = {}, key = s => s.toLowerCase().replace(/\s+/g, " ");
@@ -104,10 +110,10 @@ export function readSheet(sources) {
 		if (byName[key(name)]) return byName[key(name)];
 		let short = (row.short || name.split(/\s+/)[0]).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4) || "TEAM"; const base = short;
 		for (let n = 2; teams.some(t => t.short === short); n++) short = base.slice(0, 3) + n;
-		const team = { name, short, color: colour(row.color) || COLORS[teams.length % COLORS.length], coach: row.coach || "", photo: row.photo || "" };
+		const team = { name, short, color: colour(row.color) || COLORS[teams.length % COLORS.length], coach: row.coach || "", photo: row.photo || "", kit: kitOf(row.kit) };
 		teams.push(team); byName[key(name)] = team; return team;
 	};
-	for (const r of table(sources.Teams, { name: ["team"], short: ["short"], color: ["colo"], coach: ["coach"], photo: ["photo", "picture"] })) add(r.name, r);
+	for (const r of table(sources.Teams, { name: ["team"], short: ["short"], color: ["colo"], coach: ["coach"], photo: ["photo", "picture"], kit: ["kit"] })) add(r.name, r);
 	const players = [], seen = new Set();
 	for (const r of table(sources.Players, { team: ["team"], user: ["user", "name"], number: ["number", "jersey"], pos: ["position"], captain: ["captain"], country: ["country"] })) {
 		const user = r.user.replace(/^@/, ""), team = add(r.team);
@@ -174,7 +180,7 @@ export class League extends DurableObject {
 			pair[1].send(JSON.stringify({ t: "hello", live: this.rows("SELECT id, doc FROM matches WHERE state = 'live' AND listed = 1").map(r => [r.id, JSON.parse(r.doc).rev]) }));
 			return new Response(null, { status: 101, webSocket: pair[0] });
 		}
-		if (url.pathname === "/api/league") { const l = await this.league(), models = this.booth.models(l); return json({ teams: l.teams.map(t => t.name), players: l.players.map(p => p.id).filter(Boolean), shirts: Object.fromEntries(l.players.filter(p => p.id).map(p => [p.id, [p.n, p.team, p.user, p.cm, models[p.id] || 0]])) }); }
+		if (url.pathname === "/api/league") { const l = await this.league(), models = this.booth.models(l); return json({ teams: l.teams.map(t => t.name), players: l.players.map(p => p.id).filter(Boolean), shirts: Object.fromEntries(l.players.filter(p => p.id).map(p => [p.id, [p.n, p.team, p.user, p.cm, models[p.id] || 0]])), kits: Object.fromEntries(l.teams.filter(t => t.kit).map(t => [t.short, [t.name, ...t.kit]])) }); }
 		if (url.pathname === "/api/photos") return json({ ...this.booth.status(), teams: this.album.status() });
 		if (url.pathname === "/api/state") {
 			const league = await this.league(), id = url.searchParams.get("match") || "";
