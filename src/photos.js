@@ -1,5 +1,5 @@
 // The players' photos, which make themselves (2026-12-27, the user: "is it possible for us to do the hands behind the pose one? like all
-// the time"). Nobody has to be playing. For a player in the sheet without a photo, or whose team colour, number, armband or avatar
+// the time"). Nobody has to be playing. For a player in the sheet without a photo, or whose team colour, kit, number, armband or avatar
 // changed:
 //   1. Roblox starts a server for the empty place "Bolley Photo Booth" and runs photo/photo.lua there (Open Cloud, Luau Execution).
 //      It dresses the posed body as the player and uploads it to the group as a model.
@@ -11,7 +11,7 @@
 // Object's alarm: ask, look again, fetch the pictures.
 import SCRIPT from "./photo-script.js"; // photo/photo.lua (build.py puts it there)
 
-const KIT = 2; // one higher = every photo is taken again (a new look for the kit)
+const KIT = 3; // one higher = every photo is taken again (3: the team's own kit from the sheet, and arms that bend)
 const LOOK_AGE = 20 * 3600e3, URL_AGE = 24 * 3600e3, IDLE = 3600e3, STEP = 12e3, PAUSE = 90e3, GIVE_UP = 9 * 60e3; // milliseconds
 const BATCH = 5, TRIES = 3, MAX_A_DAY = 200, LOOKS_A_STEP = 30;
 const API = "https://apis.roblox.com/cloud/v2/";
@@ -31,15 +31,18 @@ export class Booth {
 		for (const [k, v] of Object.entries(values)) this.home.sql.exec(`UPDATE photos SET ${k} = ? WHERE id = ?`, v, id); // (k: only from this file)
 	}
 	// everything a photo shows, as one word: another word = another photo
-	want(p, color, look) { return look && [KIT, color, p.n ?? "", p.captain ? 1 : 0, look].join("|"); }
+	want(p, team, look) { return p.shirt ? [KIT, "shirt", ...team.kit.flat()].join("|") : look && team && [KIT, team.color, p.n ?? "", p.captain ? 1 : 0, look, ...(team.kit || []).flat()].join("|"); }
+	// every team with a kit: a picture of its empty shirt, made and kept like a player's photo (its id: the kit's torso picture). For the line-up
+	shirts(league) { const seen = new Set(); return league.teams.filter(t => t.kit && !seen.has(t.kit[0][0]) && seen.add(t.kit[0][0])).map(t => ({ id: t.kit[0][0], shirt: true, team: t.short, n: null })); }
+	shirtUrls(league) { if (!this.on) return {}; const rows = this.rows(); return Object.fromEntries(league.teams.filter(t => t.kit && rows[t.kit[0][0]]?.url && rows[t.kit[0][0]].made === this.want({ shirt: true }, t)).map(t => [t.short, rows[t.kit[0][0]].url])); }
 	// { player id: photo } for the page, only the ones that are still right
 	urls(league) { return this.right(league, "url"); }
 	// { player id: the uploaded model } for the game's locker room (Player.LeagueTeams puts those players in it)
 	models(league) { return this.right(league, "asset"); }
 	right(league, what) {
 		if (!this.on) return {};
-		const rows = this.rows(), color = Object.fromEntries(league.teams.map(t => [t.short, t.color]));
-		return Object.fromEntries(league.players.filter(p => rows[p.id]?.[what] && rows[p.id].made === this.want(p, color[p.team], rows[p.id].look)).map(p => [p.id, rows[p.id][what]]));
+		const rows = this.rows(), team = Object.fromEntries(league.teams.map(t => [t.short, t]));
+		return Object.fromEntries(league.players.filter(p => rows[p.id]?.[what] && rows[p.id].made === this.want(p, team[p.team], rows[p.id].look)).map(p => [p.id, rows[p.id][what]]));
 	}
 	async wake(wait = 1000) { if (!this.on) return; const at = await this.home.ctx.storage.getAlarm(); if (at === null || at > Date.now() + wait) await this.home.ctx.storage.setAlarm(Date.now() + wait); }
 
@@ -60,10 +63,10 @@ export class Booth {
 	async step() {
 		if (!this.on) return IDLE;
 		const league = this.home.read("league")?.value; if (!league) return IDLE;
-		const people = league.players.filter(p => p.id), color = Object.fromEntries(league.teams.map(t => [t.short, t.color]));
+		const people = league.players.filter(p => p.id), team = Object.fromEntries(league.teams.map(t => [t.short, t]));
 		await this.looks(people);
 		const job = this.home.read("booth")?.value || {}, now = Date.now(), save = v => this.home.write("booth", { ...job, ...v });
-		const waiting = await this.pictures(people, color); // (also while the next ones are being made)
+		const all = [...this.shirts(league), ...people], waiting = await this.pictures(all); // (also while the next ones are being made)
 
 		if (job.task) {
 			const r = await this.ask(job.task), state = r.d?.state;
@@ -72,6 +75,7 @@ export class Booth {
 				let problem = results.length ? "" : "no answer";
 				for (const j of job.jobs) {
 					const done = results.find(x => x?.id === j.id);
+					if (done?.note) problem = j.id + ": " + String(done.note).slice(0, 200); // (it got a photo, but not in the team's kit)
 					if (Number.isSafeInteger(done?.asset) && done.asset > 0) this.set(j.id, { asset: done.asset, made: j.want, url: "", fresh: 0, tries: 0 });
 					else { problem = j.id + ": " + String(done?.error || "no answer").slice(0, 200); console.warn("photo of " + problem); }
 				}
@@ -88,16 +92,16 @@ export class Booth {
 		}
 
 		const rows = this.rows(), today = Math.floor(now / 86400e3), taken = job.day === today ? job.taken || 0 : 0;
-		const due = people.map(p => ({ p, row: rows[p.id], want: this.want(p, color[p.team], rows[p.id]?.look) }))
-			.filter(x => x.want && x.row.made !== x.want && (x.row.aim !== x.want || x.row.tries < TRIES || now - x.row.tried > 86400e3)).slice(0, Math.max(0, Math.min(BATCH, MAX_A_DAY - taken)));
+		const due = all.map(p => ({ p, row: rows[p.id], want: this.want(p, team[p.team], rows[p.id]?.look) }))
+			.filter(x => x.want && x.row?.made !== x.want && (!x.row || x.row.aim !== x.want || x.row.tries < TRIES || now - x.row.tried > 86400e3)).slice(0, Math.max(0, Math.min(BATCH, MAX_A_DAY - taken)));
 		if (!due.length) return waiting ? STEP : IDLE;
 
-		// (only numbers, yes / no and a colour's hex go into the script)
-		const jobs = due.map(({ p, want }) => ({ id: p.id, ...(p.n !== null && { n: p.n }), captain: !!p.captain, color: color[p.team].replace("#", ""), want }));
+		// (only numbers, yes / no and colours' hex go into the script)
+		const jobs = due.map(({ p, want }) => { const t = team[p.team], [ids, ink] = t.kit || []; return { id: p.id, ...(p.shirt && { shirt: true }), ...(p.n !== null && { n: p.n }), captain: !!p.captain, color: t.color.replace("#", ""), ...(ids && { kit: ids }), ...(ink && { ink: ink.replace("#", "") }), want }; });
 		const script = `local JOBS, PREVIEW = game:GetService("HttpService"):JSONDecode([==[${JSON.stringify(jobs.map(({ want, ...j }) => j))}]==]), nil\n${SCRIPT}`;
 		const [universe, place] = this.home.env.BOOTH.split("/"), r = await this.ask(`universes/${universe}/places/${place}/luau-execution-session-tasks`, { script, timeout: "280s" });
 		if (r.status === 200 && /^universes\/[\w/-]+$/.test(r.d?.path || "")) {
-			for (const { p, row, want } of due) this.set(p.id, { tries: row.aim !== want || now - row.tried > 86400e3 ? 1 : row.tries + 1, tried: now, aim: want });
+			for (const { p, row, want } of due) this.set(p.id, { tries: !row || row.aim !== want || now - row.tried > 86400e3 ? 1 : row.tries + 1, tried: now, aim: want });
 			save({ task: r.d.path, jobs: jobs.map(({ id, want }) => ({ id, want })), at: now, day: today, taken: taken + due.length, problem: "" });
 			return STEP;
 		}
@@ -119,7 +123,7 @@ export class Booth {
 	}
 
 	// Roblox's pictures of the models: the new ones, and once a day all of them (their addresses change). true = some aren't ready
-	async pictures(people, color) {
+	async pictures(people) {
 		const rows = this.rows(), now = Date.now(), ask = people.map(p => rows[p.id]).filter(r => r?.asset && (!r.url || now - r.fresh > URL_AGE));
 		if (!ask.length) return false;
 		let news = false, waiting = false;

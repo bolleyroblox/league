@@ -261,8 +261,8 @@ export class League extends DurableObject {
 		if (!kept) await this.refresh();
 		else if (Date.now() - kept.at > SHEET_AGE) this.ctx.waitUntil(this.refresh());
 		const league = this.read("league")?.value || { teams: [], players: [], schedule: [] }, people = Object.fromEntries(this.rows("SELECT * FROM people").map(p => [p.id, p])), pics = this.read("pics")?.value || {}, lands = Object.fromEntries(this.rows("SELECT * FROM lands").map(p => [p.id, p.code])), photos = this.booth.urls(league), cards = Object.fromEntries(this.rows("SELECT * FROM cards").map(r => [r.id, JSON.parse(r.card)]));
-		const album = this.album.all();
-		return { ...league, teams: league.teams.map(t => ({ ...t, photo: this.album.url(album[t.short]) })), players: league.players.map(p => ({ ...p, cm: cards[p.id]?.cm || people[p.id]?.cm || 0, hand: cards[p.id]?.hand || people[p.id]?.hand || "", spike: cards[p.id]?.spike || 0, block: cards[p.id]?.block || 0, sure: cards[p.id]?.league === 1, country: /^[-–—]$/.test(p.country) ? "" : p.country || lands[p.id] || "", pic: pics[p.id] || "", photo: photos[p.id] || "" })) };
+		const album = this.album.all(), shirts = this.booth.shirtUrls(league);
+		return { ...league, teams: league.teams.map(t => ({ ...t, photo: this.album.url(album[t.short]), shirt: shirts[t.short] || "" })), players: league.players.map(p => ({ ...p, cm: cards[p.id]?.cm || people[p.id]?.cm || 0, hand: cards[p.id]?.hand || people[p.id]?.hand || "", spike: cards[p.id]?.spike || 0, block: cards[p.id]?.block || 0, sure: cards[p.id]?.league === 1, country: /^[-–—]$/.test(p.country) ? "" : p.country || lands[p.id] || "", pic: pics[p.id] || "", photo: photos[p.id] || "" })) };
 	}
 	refresh() { return (this.busy ??= this.reload().catch(e => console.warn("sheet: " + e.message)).finally(() => { this.busy = null; })); }
 	async reload() {
