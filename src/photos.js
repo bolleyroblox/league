@@ -13,7 +13,7 @@ import SCRIPT from "./photo-script.js"; // photo/photo.lua (build.py puts it the
 
 const KIT = 3; // one higher = every photo is taken again (3: the team's own kit from the sheet, and arms that bend)
 const LOOK_AGE = 20 * 3600e3, URL_AGE = 24 * 3600e3, IDLE = 3600e3, STEP = 12e3, PAUSE = 90e3, GIVE_UP = 9 * 60e3; // milliseconds
-const BATCH = 5, TRIES = 3, MAX_A_DAY = 200, LOOKS_A_STEP = 30;
+const BATCH = 4, TRIES = 3, MAX_A_DAY = 200, LOOKS_A_STEP = 30; // (five in real kits took 4 and a half minutes, 2026-12-27; Roblox stops a run after 280 seconds)
 const API = "https://apis.roblox.com/cloud/v2/";
 
 const fingerprint = async v => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)))].slice(0, 6).map(b => b.toString(16).padStart(2, "0")).join("");
