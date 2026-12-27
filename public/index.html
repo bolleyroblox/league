@@ -110,7 +110,17 @@ footer{background:var(--navy);color:#c9d0f3;padding:40px max(5vw,16px);font-size
 .bust{width:100%;aspect-ratio:1;height:auto;object-fit:cover;align-self:flex-end}.who>.bust{align-self:end}
 .unsure{position:relative;display:inline-block;padding:0 .12em;color:light-dark(#a35c00,#ffc861);cursor:help;font-weight:700}.who .unsure{color:#ffc861}.tip{position:absolute;bottom:calc(100% + 8px);left:50%;translate:-50% 0;width:max-content;max-width:210px;padding:9px 12px;background:#14163a;color:#eceefc;border:1px solid #3d4180;border-radius:8px;font-size:14px;font-weight:500;line-height:1.35;text-align:left;box-shadow:0 8px 24px #0006;opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none;z-index:9}.tip b{display:block;font-size:15px;color:#ffc861}.unsure:is(:hover,:focus) .tip{opacity:1;visibility:visible}.duel b:first-child .tip{translate:-20% 0}.duel b:last-child .tip{translate:-80% 0}@media(max-width:700px){.tip{max-width:156px;padding:8px 10px;font-size:13px}.roster .tip{translate:-80% 0}}
 .shot{aspect-ratio:390/586;height:auto;object-fit:cover;filter:brightness(1.25) saturate(1.15)}
-.team6 .front{flex-direction:column}
+/* the starting line-up: six jerseys the way they stand, the rest under them */
+.six{display:grid;grid-template-columns:repeat(3,1fr);background:var(--navy);color:#fff;padding:clamp(10px,2vw,24px);margin-top:18px}.spot{display:flex;flex-direction:column;align-items:center;text-align:center;color:inherit;text-decoration:none;min-width:0;container-type:inline-size}.spot svg{width:clamp(64px,9vw,112px);margin-bottom:8px}.spot b{max-width:100%;font-size:clamp(11px,calc(100cqi/(var(--len)*.66)),18px);line-height:1.2;overflow-wrap:anywhere}.spot small{color:#b9c0ea;font-size:14px}a.spot:hover b{text-decoration:underline}
+.six .spot{padding:clamp(14px,2.4vw,30px) 8px;border-top:3px solid #fff}.six .spot:nth-child(-n+3){border-top-width:6px}.six .spot:nth-child(n+4){border-top:1px solid #4a50a0}
+.others{display:flex;flex-wrap:wrap;gap:22px clamp(20px,3.4vw,46px);align-items:flex-start;background:var(--pale);padding:clamp(18px,2.6vw,30px)}.others .club{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;max-width:130px;line-height:1.2}.others .club svg{width:62px}.others h3{font-size:16px;margin:0 0 6px}.others p{margin:0}.bench{flex:1 1 320px}.bench ul{list-style:none;margin:0;padding:0;columns:2 190px;column-gap:26px}.bench li{break-inside:avoid;padding-bottom:10px;line-height:1.3}.bench small{display:block;color:var(--soft);font-size:14px}.bench .nm{color:inherit;text-decoration:none}.bench a.nm:hover{text-decoration:underline}.liberos{display:flex;gap:18px}.liberos .spot{width:104px}.liberos .spot svg{width:72px}.liberos .spot small{color:var(--soft)}
+/* a team's page */
+.clubpage{display:grid;grid-template-columns:minmax(230px,300px) 1fr;gap:clamp(28px,5vw,64px);align-items:start}.about{background:var(--pale);border-top:4px solid var(--c);padding:22px 24px 10px}.about h2,.clubpage h2{font-size:clamp(22px,2.2vw,28px)}.about dl{margin:14px 0 0}.about dl div{display:flex;justify-content:space-between;gap:14px;border-top:1px solid var(--line);padding:11px 0}.about dt{color:var(--soft)}.about dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}.about .nm{color:inherit}
+.clubpage h3{margin:22px 0 0;font-size:17px}.fixtures{list-style:none;margin:8px 0 0;padding:0}.fixtures li{display:grid;grid-template-columns:128px 1fr auto 104px;gap:14px;align-items:center;border-top:1px solid var(--line);padding:12px 0}.fixtures li:last-child{border-bottom:1px solid var(--line)}.day{color:var(--soft);font-size:15px}.vs{display:flex;align-items:center;gap:10px;min-width:0;line-height:1.2}.vs i{font-style:normal;color:var(--soft)}.vs svg{width:30px;flex:none}.vs b{overflow-wrap:anywhere}.end{display:flex;align-items:center;gap:12px;font-size:15px}.end b{font-size:20px;font-weight:800}.end em{font-style:normal;font-weight:800;font-size:14px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff}.end .w{background:#0b7a4b}.end .l{background:#c3112f}.fixtures a{color:var(--blue);font-weight:600;font-size:15px;text-align:right}
+.strip{display:grid;grid-template-columns:repeat(7,1fr);background:var(--pale);margin:16px 0 0;padding:clamp(18px,2.6vw,30px) 10px}.strip div{display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 6px}.strip dd{margin:0;font-size:clamp(28px,3.4vw,44px);line-height:1.1;font-weight:700;letter-spacing:-.02em}.strip dt{color:var(--soft);font-size:15px;line-height:1.25;margin-top:4px}
+.teamphoto{display:block;width:100%;height:auto;aspect-ratio:auto 16/10;background:var(--pale)}
+@media(max-width:900px){.clubpage{grid-template-columns:minmax(0,1fr)}.strip{grid-template-columns:repeat(4,1fr);row-gap:20px}}
+@media(max-width:560px){.fixtures li{grid-template-columns:1fr auto;gap:6px 12px}.fixtures .day{grid-column:1/-1}.fixtures a{grid-column:1/-1;text-align:left}.strip{grid-template-columns:repeat(2,1fr)}.strip div:last-child:nth-child(odd){grid-column:1/-1}}
 @media(prefers-reduced-motion:no-preference){.live:not(.off)::before{animation:beat 1.6s ease-in-out infinite}.rally li.new{animation:in .5s ease-out}.big.new{animation:hit .5s ease-out}}
 @keyframes beat{50%{opacity:.25}}@keyframes in{from{opacity:0;transform:translateY(-14px)}}@keyframes hit{30%{color:var(--cyan)}}
 @media(max-width:700px){.game{grid-template-columns:1fr auto 1fr;gap:6px 10px;padding:14px 0}.g{flex-direction:column;gap:6px;text-align:center;font-size:15px}.g.l{flex-direction:column-reverse;justify-content:center;text-align:center}.when{grid-column:1/-1;grid-row:1;justify-content:center;font-size:14px}.res small{font-size:13px;display:block;max-width:130px;margin:auto}}
@@ -137,7 +147,7 @@ const unsure = p => p.sure ? '' : '<span class="unsure" tabindex="0" role="img" 
 const PLACE = { BackLeft: 'Back left', BackRight: 'Back right', SecondTouch: 'Second touch' };
 const VERB = { Kill: 'Kill', Ace: 'Ace', Block: 'Kill block', 'Serve error': 'Serve error', 'Attack error': 'Attack error', Error: 'Error', Point: 'Point' };
 
-const S = { league: { teams: [], players: [], schedule: [] }, matches: [], docs: {}, logs: {}, at: 0, failed: false };
+const S = { league: { teams: [], players: [], schedule: [] }, matches: [], docs: {}, logs: {}, totals: {}, at: 0, failed: false };
 const team = short => S.league.teams.find(t => t.short === short), roster = short => S.league.players.filter(p => p.team === short);
 const day = (t, year) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(year && { year: 'numeric' }) }), clock = t => new Date(t * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const isLive = m => m.state === 'live', byNumber = (a, b) => !!b.captain - !!a.captain || (a.n ?? 999) - (b.n ?? 999) || a.name.localeCompare(b.name);
@@ -207,15 +217,21 @@ function play(V) {
   <ol class="rally">${list.map(e => { const w = V.who(e[3]), t = w ? w.t : e[1] - 1, err = e[2].toLowerCase().includes('error');
     return `<li>${to(w ? w.p : {}, `ev ${e[1] === 2 ? 'r' : 'l'} ${side(t)}`, `${num(w ? w.p : {})}<span><strong>${VERB[e[2]]}</strong><small>${esc(w ? w.p.name : V.T[t].name)}${err && w ? `<i>, </i><span>${esc(V.T[t].name)}</span>` : ''}</small></span>`)}<span class="pt">${e[1] === 2 ? `<em>${e[4]}</em>–${e[5]}` : `${e[4]}–<em>${e[5]}</em>`}</span></li>`; }).join('')}</ol>` : '<p>No rallies yet.</p>'}</section>`;
 }
-function six(V, t) { const phone = matchMedia('(max-width:640px)').matches, at = z => V.who(V.doc.lineup[t][z - 1])?.p || { name: '–', pos: '' };
-  // the rows as they're seen from the stand: the left team looks right. On a phone the net lies across, the first team on top
-  const order = phone ? (t ? [4, 3, 2, 5, 6, 1] : [1, 6, 5, 2, 3, 4]) : (t ? [2, 1, 3, 6, 4, 5] : [5, 4, 6, 3, 1, 2]);
-  return `<div class="team6 ${t ? 'b' : 't0'} ${side(t)}">${order.map(z => { const p = at(z); return to(p, [2, 3, 4].includes(z) ? 'cell front' : 'cell', `${num(p)}<span><b style="--len:${p.name.length}">${esc(p.name)}</b><small>${esc(p.pos)}</small></span>`); }).join('')}</div>`; }
-const list = (t, players) => `<ul class="roster">${players.map(p => `<li>${to(p, 'one', `<span class="pic">${photo(t, p)}${p.captain ? '<span class="cap" title="Captain">C</span>' : ''}</span><span class="info"><span class="no">${p.n ?? '–'}</span><strong style="--len:${p.name.length}">${esc(p.name)}</strong><em>${esc(p.pos)}${p.captain ? ', captain' : ''}</em>${p.country ? `<small>Country: ${esc(p.country)}</small>` : ''}${p.cm ? `<small>Height: ${cm(p.cm)}${unsure(p)}</small>` : ''}${p.id ? '<span class="go">View player profile</span>' : ''}</span>`)}</li>`).join('')}</ul>${t.coach ? `<div class="staff"><h2>Staff</h2><p><b>${esc(t.coach)}</b><br>Head coach</p></div>` : ''}`;
+// the starting six the way they stood, the net on top; under it who else there was
+function lineup(V, i) {
+  const t = V.T[i], at = V.doc.lineup[i].map(k => V.who(k)?.p), six = new Set(at.filter(Boolean)), rest = t.players.filter(p => !six.has(p)), libero = p => p.pos === 'Libero';
+  const shirt = (p, own = t) => jersey(own, p || {}), other = { ...t, color: dark(t.color) ? '#e9ecf8' : '#14163a' }; // (a libero wears another colour)
+  const spot = z => { const p = at[z - 1]; return to(p || {}, 'spot', `${shirt(p)}<b style="--len:${p?.name.length || 1}">${esc(p?.name || '–')}</b><small>${esc(p?.pos || '')}${p?.captain ? ', captain' : ''}</small>`); };
+  return `<section class="${side(i)}"><h2>Starting line-up</h2><p class="sub">Where everyone stood for the first serve. The net is on top.</p><div class="six">${[4, 3, 2, 5, 6, 1].map(spot).join('')}</div>
+  <div class="others"><div class="club">${crest(t)}<b>${esc(t.name)}</b></div>${t.coach ? `<div><h3>Head coach</h3><p>${esc(t.coach)}</p></div>` : ''}
+  <div class="bench"><h3>Bench</h3>${rest.some(p => !libero(p)) ? `<ul>${rest.filter(p => !libero(p)).map(p => `<li>${to(p, 'nm', `<b>${p.n ?? '–'}</b> ${esc(p.name)}`)}<small>${esc(p.pos)}</small></li>`).join('')}</ul>` : '<p>Nobody</p>'}</div>
+  ${rest.some(libero) ? `<div class="liberos">${rest.filter(libero).map(p => to(p, 'spot', `${shirt(p, other)}<b style="--len:${p.name.length}">${esc(p.name)}</b><small>Libero</small>`)).join('')}</div>` : ''}</div></section>`;
+}
+const list = (t, players) => `<ul class="roster">${players.map(p => `<li>${to(p, 'one', `<span class="pic">${photo(t, p)}${p.captain ? '<span class="cap" title="Captain">C</span>' : ''}</span><span class="info"><span class="no">${p.n ?? '–'}</span><strong style="--len:${p.name.length}">${esc(p.name)}</strong><em>${esc(p.pos)}${p.captain ? ', captain' : ''}</em>${p.country ? `<small>Country: ${esc(p.country)}</small>` : ''}${[['Height', p.cm], ['Spike reach', p.spike], ['Block reach', p.block]].map(([l, v]) => v ? `<small>${l}: ${cm(v)}${unsure(p)}</small>` : '').join('')}${p.id ? '<span class="go">View player profile</span>' : ''}</span>`)}</li>`).join('')}</ul>${t.coach ? `<div class="staff"><h2>Staff</h2><p><b>${esc(t.coach)}</b><br>Head coach</p></div>` : ''}`;
 function teamsTab(V, which) {
   const i = which === '2' ? 1 : 0, t = V.T[i];
-  return `<section class="${side(i)}"><div class="teams2">${V.T.map((x, k) => `<a class="${side(k)}" href="#match/${V.doc.id}/teams/${k + 1}"${k === i ? ' aria-current="true"' : ''}>${crest(x)}${esc(x.name)}</a>`).join('')}</div><div class="band"><h2>Team</h2>${list(t, t.players)}</div></section>
-  ${V.doc.lineup ? `<section><h2>Starting line-ups</h2><p class="sub">Where everyone stood for the first serve.</p><div class="half">${six(V, 0)}${six(V, 1)}</div></section>` : ''}`;
+  return `<section class="${side(i)}"><div class="teams2">${V.T.map((x, k) => `<a class="${side(k)}" href="#match/${V.doc.id}/teams/${k + 1}"${k === i ? ' aria-current="true"' : ''}>${crest(x)}${esc(x.name)}</a>`).join('')}</div></section>
+  ${V.doc.lineup ? lineup(V, i) : ''}<section class="${side(i)}"><div class="band"><h2>Team</h2>${list(t, t.players)}</div></section>`;
 }
 const duelRow = (l, a, b, f = v => v, share, notes = ['', '']) => { const m = share || Math.max(a, b) || 1; return `<div class="duel"><b>${f(a)}${notes[0]}</b><i class="ta" style="width:${100 * a / m}%"></i><span>${l}</span><i class="tb" style="width:${100 * b / m}%"></i><b>${f(b)}${notes[1]}</b></div>`; };
 const COLS = [['pts', 'Points'], ['kill', 'Kills'], ['att', 'Attacks'], ['kp', 'Kill %'], ['blk', 'Kill blocks'], ['ace', 'Aces'], ['err', 'Errors'], ['rec', 'Receives'], ['gp', 'Good receives'], ['dig', 'Digs'], ['ast', 'Assists']];
@@ -240,13 +256,25 @@ function compare(V) {
 const row = m => { const on = isLive(m), now = m.sets.at(-1) || [0, 0], s = on ? now : m.won;
   return `<li><a class="game${on ? ' on' : ''}" href="#match/${m.id}"><span class="g l">${esc(m.teams[0].name)}${crest(m.teams[0])}</span><span class="res"><b>${s[0]}–${s[1]}</b><small>${on ? `Set ${m.sets.length}, sets ${m.won[0]}–${m.won[1]}` : m.sets.map(q => q.join('–')).join(' ')}</small></span><span class="g">${crest(m.teams[1])}${esc(m.teams[1].name)}</span><span class="when">${badge(m) || esc(day(m.started))}</span></a></li>`; };
 const games = l => `<ul class="games">${l.map(row).join('')}</ul>`;
-function soon() { const known = s => team(s) || { name: s, short: '', color: '#5a6172' }, now = Date.now();
-  return S.league.schedule.filter(x => { const at = Date.parse(x.date); return !S.matches.some(m => planned(m) === x) && !(at && at < now - 2 * 86400e3); }).map(x => `<li><span class="game"><span class="g l">${esc(known(x.home).name)}${crest(known(x.home))}</span><span class="res"><b>${esc(x.time || '–')}</b><small>${esc(x.round)}</small></span><span class="g">${crest(known(x.away))}${esc(known(x.away).name)}</span><span class="when">${esc(x.date)}</span></span></li>`).join(''); }
+const known = s => team(s) || { name: s, short: '', color: '#5a6172' };
+const coming = () => S.league.schedule.filter(x => { const at = Date.parse(x.date); return !S.matches.some(m => planned(m) === x) && !(at && at < Date.now() - 2 * 86400e3); });
+const soon = () => coming().map(x => `<li><span class="game"><span class="g l">${esc(known(x.home).name)}${crest(known(x.home))}</span><span class="res"><b>${esc(x.time || '–')}</b><small>${esc(x.round)}</small></span><span class="g">${crest(known(x.away))}${esc(known(x.away).name)}</span><span class="when">${esc(x.date)}</span></span></li>`).join('');
 function matchesPage() { const live = S.matches.filter(isLive), rest = S.matches.filter(m => !isLive(m)), next = soon();
   return `${live.length ? `<section><h2>Live now</h2>${games(live)}</section>` : ''}${next ? `<section><h2>Coming up</h2><ul class="games">${next}</ul></section>` : ''}<section><h2>Results</h2>${rest.length ? games(rest) : '<p>No finished matches yet. A match shows up here by itself when the referee ends it.</p>'}</section>`; }
 const teamsPage = () => `<section><h2>Teams</h2>${S.league.teams.length ? `<ul class="clubs">${S.league.teams.map(t => `<li><a href="#team/${t.short}">${crest(t)}<b>${esc(t.name)}</b><small>${roster(t.short).length} players</small></a></li>`).join('')}</ul>` : '<p>No teams yet.</p>'}</section>`;
-function teamPage(t) { const played = S.matches.filter(m => m.teams.some(x => x.short === t.short)), players = roster(t.short).map(person).sort(byNumber);
-  return `<section style="--c:${t.color}"><div class="band"><h2>Team</h2>${list(t, players)}</div></section>${played.length ? `<section><h2>Matches</h2>${games(played)}</section>` : ''}`; }
+function teamPage(t) {
+  const all = S.matches.filter(m => m.teams.some(x => x.short === t.short)), done = all.filter(m => m.state === 'final'), on = all.filter(m => !done.includes(m)), next = coming().filter(x => [x.home, x.away].includes(t.short));
+  const players = roster(t.short).map(person).sort(byNumber), captain = players.find(p => p.captain), tall = players.filter(p => p.cm), us = m => (m.teams[0].short === t.short ? 0 : 1), add = f => done.reduce((n, m) => n + f(m, us(m)), 0), won = add((m, i) => +(m.won[i] > m.won[1 - i])), T = S.totals[t.short] || {};
+  const facts = [t.coach && ['Head coach', esc(t.coach)], captain && ['Captain', to(captain, 'nm', esc(captain.name))], ['Players', players.length], tall.length && ['Average height', cm(Math.round(tall.reduce((n, p) => n + p.cm, 0) / tall.length))]].filter(Boolean);
+  const line = (when, x, res, end) => `<li><span class="day">${esc(when)}</span><span class="vs"><i>vs.</i>${crest(x)}<b>${esc(x.name)}</b></span>${res}${end}</li>`, link = m => `<a href="#match/${m.id}">Match centre</a>`, block = (title, rows) => rows.length ? `<h3>${title}</h3><ul class="fixtures">${rows.join('')}</ul>` : '';
+  const past = m => { const i = us(m), w = m.won[i] > m.won[1 - i]; return line(day(m.started), m.teams[1 - i], `<span class="end"><b>${m.won[i]}–${m.won[1 - i]}</b><em class="${w ? 'w' : 'l'}" title="${w ? 'Won' : 'Lost'}">${w ? 'W' : 'L'}</em></span>`, link(m)); };
+  const now = m => { const i = us(m), s = m.sets.at(-1) || [0, 0]; return line(day(m.started), m.teams[1 - i], `<span class="end"><b>${m.won[i]}–${m.won[1 - i]}</b>${badge(m)}</span>`, link(m)); };
+  const strip = [['Matches played', done.length], ['Matches won', won], ['Win %', pct(won, done.length)], ['Sets won', add((m, i) => m.won[i])], ['Points won', add((m, i) => m.sets.reduce((n, q) => n + q[i], 0))], ['Attack %', pct(T.kill, T.att)], ['Reception %', pct(T.good, T.rec)]];
+  return `<section class="clubpage" style="--c:${t.color}"><div class="about"><h2>Team profile</h2><dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div>
+  <div><h2>Schedule</h2>${block('Now', on.map(now))}${block('Coming up', next.map(x => line([x.date, x.time].filter(Boolean).join(', '), known(x.home === t.short ? x.away : x.home), `<span class="end">${esc(x.round)}</span>`, '')))}${block('Previous games', done.map(past))}${all.length || next.length ? '' : '<p>No matches yet.</p>'}</div></section>
+  <section><h2>This season</h2><dl class="strip">${strip.map(([l, v]) => `<div><dd>${v}</dd><dt>${l}</dt></div>`).join('')}</dl></section>
+  ${t.photo ? `<section><img class="teamphoto" src="${esc(t.photo)}" alt="The team photo of ${esc(t.name)}"></section>` : ''}
+  <section style="--c:${t.color}"><div class="band"><h2>Team</h2>${list(t, players)}</div></section>`; }
 
 const find = id => { const r = S.league.players.find(p => p.id === id); if (r) return { p: person(r), t: team(r.team) };
   for (const d of Object.values(S.docs).filter(Boolean)) { const q = view(d), x = q.T.flatMap(t => t.players.map(p => ({ p, t }))).find(x => x.p.id === id); if (x) return x; } return null; };
@@ -300,9 +328,11 @@ async function load(id) {
   } catch { S.failed = true; clearTimeout(load.again); load.again = setTimeout(() => load(id).then(() => draw('stay')), Math.min(30e3, 2e3 * 2 ** trouble++)); }
 }
 async function loadLog(id) { try { S.logs[id] = (EMBED ? { log: EMBED.logs[id] || [] } : await get('/api/player/' + id)).log; } catch { S.logs[id] ??= []; } }
+async function loadTotals(short) { try { S.totals[short] = EMBED ? EMBED.totals[short] || {} : await get('/api/team/' + short); } catch { S.totals[short] ??= {}; } }
 async function go() {
   const { kind, a } = route(), id = kind === 'match' ? a : ''; draw();
   if (!S.at || (id && !S.docs[id]) || (!id && Date.now() - S.at > 60e3)) { await load(id); if (route().kind === kind && route().a === a) draw('stay'); }
+  if (kind === 'team' && team(a)) { await loadTotals(a); if (route().a === a) draw('stay'); }
   if (kind === 'player' && Number(a)) { await loadLog(Number(a)); if (route().a === a) draw('stay'); }
   listen();
 }
