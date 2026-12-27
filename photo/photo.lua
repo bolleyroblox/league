@@ -357,11 +357,12 @@ local function shirtOnly(job)
 		end
 	end
 	for _, d in m:GetDescendants() do if d:IsA("Motor6D") then d:Destroy() end end
-	local middle = (torso.Position + m.LowerTorso.Position) / 2
+	local waist = m.LowerTorso
+	local middle = Vector3.new(torso.Position.X, (torso.Position.Y + torso.Size.Y / 2 + waist.Position.Y - waist.Size.Y / 2) / 2, torso.Position.Z)
 	local cam = m.ThumbnailCamera
-	cam.FieldOfView = 4.6
-	cam.CFrame = CFrame.lookAt(Vector3.new(torso.Position.X, middle.Y, torso.Position.Z + 60), Vector3.new(torso.Position.X, middle.Y, torso.Position.Z))
-	cam.Focus = CFrame.new(torso.Position)
+	cam.FieldOfView = 4.8
+	cam.CFrame = CFrame.lookAt(middle + Vector3.new(0, 0, 60), middle)
+	cam.Focus = CFrame.new(middle)
 	return m
 end
 
