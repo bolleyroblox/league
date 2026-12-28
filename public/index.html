@@ -192,7 +192,7 @@ const num = p => `<span class="num">${p.n ?? '–'}</span>`, to = (p, cls, html)
 const badge = m => isLive(m) ? '<span class="live">Live</span>' : m.state === 'stopped' ? '<span class="live off">Interrupted</span>' : '';
 
 const tabs = { play: 'Play by play', teams: 'Teams', stats: 'Statistics', compare: 'Head to head' };
-const top = `<div class="top in"><a href="#matches" aria-label="Bolley match centre">${LOGO}</a><a href="#matches">Matches</a><a class="to" href="#teams">Teams</a></div>`;
+const top = `<div class="top in"><a href="#matches" aria-label="Bolley match centre">${LOGO}</a><a href="#matches">Matches</a><a class="to" href="#teams">Teams</a>${EMBED ? '' : '<a href="/jerseys">Jersey maker</a>'}</div>`;
 let set = 0, statSet = 0, sort = ['pts', -1], duel = null, shown = '';
 const pickRow = (list, on, name) => `<div class="pick" role="group" aria-label="Set">${list.map(([v, l]) => `<button data-${name}="${v}" aria-pressed="${v === on}">${l}</button>`).join('')}</div>`;
 const legend = V => `<div class="key"><span class="ta">${esc(V.T[0].name)}</span><span class="tb">${esc(V.T[1].name)}</span></div>`;
@@ -311,7 +311,7 @@ const route = () => { let hash = ''; try { hash = decodeURIComponent(location.ha
   return (kind === 'match' && tabs[a]) || (kind === 'player' && !/^\d+$/.test(a)) ? { kind: 'matches', a: '', b: '', c: '' } : { kind: kind || 'matches', a, b, c }; }; // (addresses of the first version go to the front page)
 function draw(keep) {
   const { kind, a, b, c } = route(), scroll = $('.scroll')?.scrollLeft; $('#tip').style.opacity = 0;
-  let hero, nav = `<a href="#matches"${kind === 'matches' ? ' aria-current="page"' : ''}>Matches</a><a href="#teams"${kind === 'teams' ? ' aria-current="page"' : ''}>Teams</a>`, page, title = '', V;
+  let hero, nav = `<a href="#matches"${kind === 'matches' ? ' aria-current="page"' : ''}>Matches</a><a href="#teams"${kind === 'teams' ? ' aria-current="page"' : ''}>Teams</a>${EMBED ? '' : '<a href="/jerseys">Jersey maker</a>'}`, page, title = '', V;
   const lost = what => { hero = plainHero(what, ''); page = '<section><p><a href="#matches">All matches</a></p></section>'; };
   if (!S.at) { hero = plainHero('Match centre', ''); page = `<section><p>${S.failed ? 'The match centre can’t be reached right now. Trying again…' : 'Loading…'}</p></section>`; }
   else if (kind === 'match') { const d = S.docs[a];
