@@ -165,7 +165,7 @@ function view(doc) {
       const q = r ? person(r) : { name: p.name, n: null, pos: '' };
       return { ...q, id: p.id || q.id || 0, k, cm: q.cm || p.cm, hand: q.hand || p.hand, sets: Object.fromEntries(Object.entries(p.sets).map(([s, a]) => [s, toStat(a)])), from: p.from, shots: p.shots };
     });
-    return { name: l?.name || t.name, short: t.short, color: l?.color || t.color, coach: l?.coach || '', shirt: l?.shirt || '', kit: l?.kit, players: players.concat(list.filter(r => !used.has(r)).map(person)).sort(byNumber) };
+    return { name: l?.name || t.name, short: t.short, color: l?.color || t.color, coach: l?.coach || '', shirt: l?.shirt || '', kit: l?.kit, libero: l?.libero, liberoShirt: l?.liberoShirt || '', players: players.concat(list.filter(r => !used.has(r)).map(person)).sort(byNumber) };
   });
   const all = T.flatMap((t, i) => t.players.map(p => ({ p, t: i })));
   return { doc, T, who: k => all.find(x => k && x.p.k === k) };
@@ -228,7 +228,7 @@ function play(V) {
 // the starting six the way they stood, the net on top; under it who else there was
 function lineup(V, i) {
   const t = V.T[i], at = V.doc.lineup[i].map(k => V.who(k)?.p), six = new Set(at.filter(Boolean)), rest = t.players.filter(p => !six.has(p)), libero = p => p.pos === 'Libero';
-  const shirt = (p, own = t) => jersey(own, p || {}), other = { ...t, color: dark(t.color) ? '#e9ecf8' : '#14163a', shirt: '' }; // (a libero wears another colour)
+  const shirt = (p, own = t) => jersey(own, p || {}), other = { ...t, color: dark(t.color) ? '#e9ecf8' : '#14163a', shirt: t.liberoShirt, kit: t.libero }; // (a libero wears another colour, or the team's own libero kit)
   const spot = z => { const p = at[z - 1]; return to(p || {}, 'spot', `${shirt(p)}<b style="--len:${p?.name.length || 1}">${esc(p?.name || '–')}</b><small>${esc(p?.pos || '')}${p?.captain ? ', captain' : ''}</small>`); };
   return `<section class="${side(i)}"><h2>Starting line-up</h2><p class="sub">Where everyone stood for the first serve. The net is on top.</p><div class="six">${[4, 3, 2, 5, 6, 1].map(spot).join('')}</div>
   <div class="others"><div class="club">${crest(t)}<b>${esc(t.name)}</b></div>${t.coach ? `<div><h3>Head coach</h3><p>${esc(t.coach)}</p></div>` : ''}
