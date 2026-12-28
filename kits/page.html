@@ -14,7 +14,8 @@
 <div id="stage" class="stage">
 <canvas id="c" tabindex="0" role="application" aria-label="Your jersey on a player. Drag to turn the player, drag a logo to move it. With a logo chosen: arrow keys move it, plus and minus change its size, square brackets turn it, Delete removes it."></canvas>
 <div id="side" class="seg top" role="group" aria-label="Which shirt"><button type="button" data-side="team" aria-pressed="true">Team</button><button type="button" data-side="libero" aria-pressed="false">Libero</button></div>
-<div id="sleeves" class="seg top end" role="group" aria-label="Sleeves"><button type="button" data-long="0" aria-pressed="true">Short sleeves</button><button type="button" data-long="1" aria-pressed="false">Long</button></div>
+<div id="sleeves" class="seg top end" role="group" aria-label="Sleeves" title="Every player picks their sleeves in the game"><button type="button" data-arms="" aria-pressed="true">Short</button><button type="button" data-arms="u" aria-pressed="false">Undershirt</button><button type="button" data-arms="l" aria-pressed="false">Long</button></div>
+<div id="fit" class="seg top end two" role="group" aria-label="Fit" title="Every player picks their fit in the game"><button type="button" data-fit="tight" aria-pressed="true">Tight</button><button type="button" data-fit="loose" aria-pressed="false">Loose</button></div>
 <div id="views" class="seg low" role="group" aria-label="Turn the player"><button type="button" data-view="front">Front</button><button type="button" data-view="right">Right</button><button type="button" data-view="back">Back</button><button type="button" data-view="left">Left</button><button type="button" title="Back to the whole player (R)">Reset view</button></div>
 <div id="snap" class="seg mid" role="group" aria-label="Snapping while you drag"><span>Snap to</span><button type="button" data-snap="jersey" aria-pressed="true" title="The jersey's middle and edges, the numbers and the maker's logo">Jersey</button><button type="button" data-snap="logos" aria-pressed="true" title="Your other logos and texts">Logos</button></div>
 <button type="button" id="nextPlayer" class="next" hidden>Next player</button>
@@ -44,7 +45,8 @@
 <section class="make first"><a id="change" class="back" href="#premade">Another shirt</a><h2 id="shirtName"></h2></section>
 <section class="make"><h2 id="coloursFor">Colours</h2><div id="palettes"></div><div id="colours"></div><button type="button" id="auto" class="quiet" hidden>Pick them for me again</button></section>
 <section class="make"><h2>Logos and sponsors <small id="count"></small></h2>
-<p class="sub">Put them on, then drag them on the player to wherever you want. The wheel zooms to where you point, the middle mouse button moves the camera. Hold Alt to drag without snapping.</p>
+<p class="sub">Put them on, then drag them on the player to wherever you want.</p>
+<ul class="tips"><li><b>Ctrl+C</b>, <b>Ctrl+V</b> copy a logo to where your mouse is</li><li><b>Alt</b> drags without snapping</li><li><b>Wheel</b> zooms to where you point, <b>middle button</b> moves the camera</li></ul>
 <div class="row"><button type="button" id="add" class="cta">Add a picture</button><button type="button" id="addText" class="quiet">Add text</button><input type="file" id="file" accept="image/png,image/jpeg,image/webp" multiple hidden></div>
 <ul id="items"></ul><p id="maker" class="sub"></p>
 <div id="chosen" hidden>
@@ -54,11 +56,12 @@
 <label id="wholeRow" class="check"><input type="checkbox" id="whole"><span>Take the plain background away</span></label>
 <label id="flatRow" class="check"><input type="checkbox" id="flat"><span>One colour, on both shirts the colour of the names</span></label>
 <div id="tintRow" class="tint"><label class="colour"><input type="color" id="tint"><span>Its colour</span></label><button type="button" id="tintAuto" class="quiet">Same as the names</button></div>
+<button type="button" id="again" class="quiet" title="Ctrl+D">Make a copy</button>
 <div id="spots" role="group" aria-label="Put it here"></div>
 </div>
 </section>
 <section class="make"><h2>Send it to the staff</h2>
-<p class="sub">The staff looks at it and puts it in the game. Names and numbers aren't part of it: the game prints every player's own.</p>
+<p class="sub">The staff looks at it and puts it in the game. Names and numbers aren't part of it: the game prints every player's own. Tight or loose and the sleeves are every player's own choice, too.</p>
 <ul id="notes" hidden></ul>
 <form id="send">
 <label class="field"><span>Your team</span><select id="team"></select></label>

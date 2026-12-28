@@ -4,7 +4,8 @@
 // #request/<code>; #desk is the staff's side.
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) if (k in e && k !== "list") e[k] = v; else e.setAttribute(k, v); e.append(...kids.filter(k => k !== null && k !== undefined)); return e; };
-const DARK = "#0c0c35", BRIGHT = "#f7f9fd", CLOTHES = ["main", "second", "trim", "shorts"], ALL = ["torso", "ra", "la", "rl", "ll", "ral", "lal"];
+const DARK = "#0c0c35", BRIGHT = "#f7f9fd", CLOTHES = ["main", "second", "trim", "shorts"], ALL = ["torso", "ra", "la", "rl", "ll", "ral", "lal"]; // (the pictures the game gets)
+const onView = () => ["torso", "rl", "ll", ...(stage?.worn.arms === "l" ? ["ral", "lal"] : ["ra", "la", ...(stage?.worn.arms === "u" ? ["rau", "lau"] : [])])]; // (the ones the player has on now; rau, lau: with the undershirt, which the game draws itself)
 const SETS = [["#16275a", "#4d79d6", "#ffffff", "#0d1533"], ["#b01226", "#5c0713", "#ffffff", "#14141c"], ["#0f7a52", "#0a3b2c", "#f4d35e", "#0a3b2c"], ["#15161c", "#d9a514", "#d9a514", "#15161c"], ["#5b21a6", "#2a0d55", "#ffffff", "#2a0d55"], ["#d9480f", "#7a2204", "#ffffff", "#1a1b22"], ["#0d8296", "#0b2b3c", "#ffffff", "#0b2b3c"], ["#f2f4f8", "#1677d2", "#0c0c35", "#f2f4f8"], ["#f2f4f8", "#c2182f", "#c2182f", "#f2f4f8"]];
 const NAMES = { main: "Shirt", second: "Second colour", trim: "Collar and details", shorts: "Shorts", ink: "Names and numbers" };
 const SPOTS = { "Chest, left": { part: "torso", x: 172, y: 367, w: 50, h: 50 }, "Under the number": { part: "torso", x: 120, y: 590, w: 156, h: 90 }, "Back": { part: "torso", x: 471, y: 585, w: 176, h: 100 }, "Right sleeve": { part: "ra", x: 58, y: 338, w: 70, h: 80 }, "Left sleeve": { part: "la", x: 279, y: 338, w: 70, h: 80 }, "Shorts, left": { part: "ll", x: 168, y: 326, w: 60, h: 56 }, "Shorts, right side": { part: "rl", x: 58, y: 316, w: 62, h: 70 } };
@@ -27,15 +28,15 @@ const shown = () => (desk.on || opened ? (opened?.kind === "custom" ? plain(open
 
 // ---- drawing: what changed, once per frame
 let due = new Set(), waiting = false;
-function redraw(parts = ALL) { for (const p of parts) due.add(p); if (!waiting) { waiting = true; requestAnimationFrame(flush); } }
+function redraw(parts = onView()) { for (const p of parts) due.add(p); if (!waiting) { waiting = true; requestAnimationFrame(flush); } }
 function flush() {
   waiting = false; if (!stage) return; const look = shown();
-  for (const part of due) { const c = finished ? finished.show(part, libero) : Kit.paint(part, look), x = c.getContext("2d"); Kit.words(x, part, who, finished ? finished.ink(libero) : look.colors.ink); if (chosen >= 0 && look.pics === pics && part.slice(0, 2) === kit.items[chosen].part.slice(0, 2)) frame(x, kit.items[chosen]); if (guides && part.slice(0, 2) === guides.part.slice(0, 2)) rules(x); stage.set(part, c); }
+  for (const part of due) { const from = part[2] === "u" ? part.slice(0, 2) : part, plainOne = finished ? finished.show(from, libero) : Kit.paint(from, look), c = from === part ? plainOne : Kit.under(plainOne), x = c.getContext("2d"); Kit.words(x, part, who, finished ? finished.ink(libero) : look.colors.ink); if (chosen >= 0 && look.pics === pics && part.slice(0, 2) === kit.items[chosen].part.slice(0, 2)) frame(x, kit.items[chosen]); if (guides && part.slice(0, 2) === guides.part.slice(0, 2)) rules(x); stage.set(part, c); }
   due.clear();
 }
 let guides = null; // { part, list }: what the logo in the hand has snapped to
 function rules(x) { const S = Kit.shape(guides.part); for (const g of guides.list) for (const r of g.axis === "x" ? [-S.per, 0, S.per] : [0]) { x.beginPath(); if (g.axis === "x") { x.moveTo(g.at + r, g.from); x.lineTo(g.at + r, g.until); } else { x.moveTo(g.from, g.at); x.lineTo(g.until, g.at); } x.lineWidth = 3.4; x.strokeStyle = "rgba(255,255,255,.75)"; x.stroke(); x.lineWidth = 1.7; x.strokeStyle = "#ff2e93"; x.stroke(); } }
-const partsOf = item => ALL.filter(p => p.slice(0, 2) === item.part.slice(0, 2));
+const partsOf = item => onView().filter(p => p.slice(0, 2) === item.part.slice(0, 2));
 const KNOB = 6.5, tall = i => i.w * Kit.ratio(i, pics);
 function frame(x, i) { // round the chosen one: a dashed box, a square to make it bigger, a dot to turn it
   const S = Kit.shape(i.part), w = i.w / 2 + 5, h = tall(i) / 2 + 5;
@@ -44,7 +45,7 @@ function frame(x, i) { // round the chosen one: a dashed box, a square to make i
 
 // ---- keeping it: undo, and a copy in this browser
 const copy = () => JSON.stringify(kit); let before = copy(), keepTimer = 0;
-function changed(redo = ALL) { const now = copy(); if (now !== before) { undo.push(before); if (undo.length > 60) undo.shift(); before = now; } $("#undo").disabled = !undo.length; redraw(redo); lists(); clearTimeout(keepTimer); keepTimer = setTimeout(keep, 500); }
+function changed(redo = onView()) { const now = copy(); if (now !== before) { undo.push(before); if (undo.length > 60) undo.shift(); before = now; } $("#undo").disabled = !undo.length; redraw(redo); lists(); clearTimeout(keepTimer); keepTimer = setTimeout(keep, 500); }
 const box = (mode, act) => new Promise((ok, no) => { const o = indexedDB.open("bolley-jerseys", 1); o.onupgradeneeded = () => o.result.createObjectStore("kept"); o.onerror = () => no(o.error); o.onsuccess = () => { const db = o.result, t = db.transaction("kept", mode), r = act(t.objectStore("kept")); t.oncomplete = () => { ok(r.result); db.close(); }; t.onerror = t.onabort = () => { no(t.error); db.close(); }; }; });
 async function keep() { if (opened || desk.on || step !== "make") return; try { await box("readwrite", s => s.put({ kit: JSON.parse(copy()), team, pics: pics.map(p => [p.data, p.name]) }, "draft")); localStorage.removeItem("bolley-kit"); } catch {} } // (full or not allowed: then it isn't kept)
 const kept = async () => { try { const d = await box("readonly", s => s.get("draft")); if (d) return d; } catch {} try { return JSON.parse(localStorage.getItem("bolley-kit") || "null"); } catch { return null; } }; // (the second is where it was at first)
@@ -86,11 +87,35 @@ function put(item, spot = freeSpot()) {
   if (kit.items.length >= MOST_ITEMS) return say(`A jersey can have ${MOST_ITEMS} logos.`, true);
   kit.items.push({ turn: 0, ...fit(item, SPOTS[spot]) }); pickItem(kit.items.length - 1, true); changed();
 }
+function placeFor(p) { // the number of this picture among the ones we have; a new one takes a free place
+  let n = pics.findIndex(q => q?.data === p.data); if (n >= 0) return n; n = pics.findIndex((q, k) => !kit.items.some(i => i.pic === k) && !undo.some(u => u.includes(`"pic":${k},`)));
+  if (n < 0) { if (pics.length >= MOST_PICS) throw new Error(`A jersey can have ${MOST_PICS} different pictures.`); n = pics.length; } pics[n] = p; return n;
+}
+// ---- copy and paste (the user: "let users copy paste sponsors/logos/texts that has already been put onto the jersey")
+let copied = null, pointer = null; // { item, pic }: what was copied; pointer: where the mouse is while it's over the player
+const nameOf = i => (i.text !== undefined ? `“${i.text}”` : pics[i.pic]?.name || "The logo");
+function copyItem() { const i = kit.items[chosen]; if (!i || busy()) return null; copied = { item: { ...i }, pic: pics[i.pic] }; return `Bolley jersey: ${nameOf(i)}`; }
+function besides(i) { // where a copy goes on its own: the same spot on the other sleeve or leg, else under it, over it, next to it
+  const free = (part, x, y) => !kit.items.some(q => q.part === part && Math.abs(q.x - x) < 9 && Math.abs(q.y - y) < 9), twin = Snap.TWIN[i.part]; if (twin) { const x = 337 - i.x; if (free(twin, x, i.y)) return { part: twin, x, y: i.y, turn: -(i.turn || 0) }; }
+  const b = boxOf(i), low = Kit.ends(i.part) - (i.part === "torso" ? 40 : 24), high = Kit.shape(i.part).top + 8; for (const [x, y] of [[i.x, i.y + b.hy * 2 + Snap.GAP], [i.x, i.y - b.hy * 2 - Snap.GAP], [i.x + b.hx * 2 + Snap.GAP, i.y], [i.x - b.hx * 2 - Snap.GAP, i.y]]) if (y - b.hy > high && y + b.hy < low && free(i.part, x, y)) return { x, y };
+  return { x: i.x + 12, y: Math.min(low, i.y + 12) };
+}
+function pasteItem(at) { // at: { part, x, y }, where the mouse points
+  if (!copied || busy()) return; if (kit.items.length >= MOST_ITEMS) return say(`A jersey can have ${MOST_ITEMS} logos.`, true);
+  try { const i = { ...copied.item }; if (i.pic !== undefined) i.pic = placeFor(copied.pic); Object.assign(i, at || besides(i)); const S = Kit.shape(i.part); i.x = Math.round((S.x0 + ((i.x - S.x0) % S.per + S.per) % S.per) * 10) / 10; i.y = Math.round(i.y * 10) / 10; kit.items.push(i); if (!at) copied.item = { ...i }; pickItem(kit.items.length - 1, !at && i.part !== kit.items[chosen]?.part); changed(); } catch (e) { say(e.message, true); }
+}
+const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || "") && !/^(range|color|checkbox)$/.test(e.target.type);
+function wireCopies(canvas) {
+  canvas.addEventListener("pointermove", e => { pointer = [e.clientX, e.clientY]; }); canvas.addEventListener("pointerleave", () => { pointer = null; });
+  for (const kind of ["copy", "cut"]) document.addEventListener(kind, e => { if (typing(e) || String(getSelection())) return; const text = copyItem(); if (!text) return; e.preventDefault(); e.clipboardData?.setData("text/plain", text); if (kind === "cut") removeItem(chosen); say(kind === "cut" ? "Cut. Ctrl+V puts it where your mouse is." : "Copied. Ctrl+V puts it where your mouse is."); });
+  document.addEventListener("paste", e => { if (typing(e) || busy()) return; const files = [...(e.clipboardData?.files || [])].filter(f => /^image\//.test(f.type)), text = e.clipboardData?.getData("text/plain") || ""; if (files.length) { e.preventDefault(); addFiles(files); return; } if (!copied || (text && !text.startsWith("Bolley jersey: "))) return; e.preventDefault(); const p = pointer && stage.pick(...pointer); pasteItem(p || null); });
+  addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && !typing(e) && kit.items[chosen] && !busy()) { e.preventDefault(); copyItem(); pasteItem(null); } });
+}
 async function addFiles(files) {
   for (const f of files) try {
     if (!/^image\/(png|jpeg|webp)$/.test(f.type)) throw new Error(`${f.name}: use a PNG, JPG or WebP picture.`); if (f.size > 12e6) throw new Error(`${f.name} is bigger than 12 MB.`);
     const p = await toPic(await readFile(f)); p.name = f.name.replace(/\.\w+$/, "").slice(0, 24);
-    let n = pics.findIndex((q, k) => q.data === p.data || !kit.items.some(i => i.pic === k) && !undo.some(u => u.includes(`"pic":${k},`))); if (n < 0) { if (pics.length >= MOST_PICS) throw new Error(`A jersey can have ${MOST_PICS} different pictures.`); n = pics.length; } pics[n] = p; put({ pic: n });
+    put({ pic: placeFor(p) });
   } catch (e) { say(e.message, true); }
 }
 
@@ -134,7 +159,7 @@ function hands(canvas) {
     else if (p.part === i.part) { const [a, b, dx, dy] = local(i, p); if (grab.kind === "size") i.w = Math.round(Math.min(i.part === "torso" ? 420 : 260, Math.max(8, grab.w * Math.hypot(a, b) / Math.max(4, grab.from))) * 10) / 10; else { let t = Math.atan2(dy, dx) * 180 / Math.PI + 90; const s = Math.round(t / 90) * 90; if (Math.abs(t - s) < 5 && (snapping.jersey || snapping.logos) && !e.altKey) t = s; i.turn = Math.round(((t + 540) % 360) - 180); } }
     redraw([...new Set([...was, ...partsOf(i)])]); sliders();
   });
-  const up = e => { if (!down.delete(e.pointerId)) return; if (guides) { const p = guides.part; guides = null; redraw(ALL.filter(q => q.slice(0, 2) === p.slice(0, 2))); } if (grab?.kind === "spin" && grab.still && chosen >= 0) pickItem(-1); else if (["move", "size", "turn"].includes(grab?.kind)) changed([]); if (!down.size) { grab = null; canvas.classList.remove("holding"); stage.hold(false); } };
+  const up = e => { if (!down.delete(e.pointerId)) return; if (guides) { const p = guides.part; guides = null; redraw(onView().filter(q => q.slice(0, 2) === p.slice(0, 2))); } if (grab?.kind === "spin" && grab.still && chosen >= 0) pickItem(-1); else if (["move", "size", "turn"].includes(grab?.kind)) changed([]); if (!down.size) { grab = null; canvas.classList.remove("holding"); stage.hold(false); } };
   canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
   canvas.addEventListener("wheel", e => { e.preventDefault(); stage.zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .0022), e.clientX, e.clientY); }, { passive: false });
   canvas.addEventListener("keydown", e => {
@@ -181,7 +206,7 @@ function lists() {
   $("#notes").replaceChildren(...notes.map(n => el("li", {}, n))); $("#notes").hidden = !notes.length;
 }
 const drawSmall = (x, i, w, ink) => { const h = w * Kit.ratio(i, pics), c = Kit.canvas(Math.ceil(w * 2), Math.ceil(h * 2)), y = c.getContext("2d"); y.translate(c.width / 2, c.height / 2); Kit.stamp(y, i, pics, ink, w * 2); x.drawImage(c, 36 - w / 2, 24 - h / 2, w, h); };
-let live = 0; function liveColour(k, v) { cancelAnimationFrame(live); live = requestAnimationFrame(() => { const keepKit = kit; kit = JSON.parse(copy()); if (libero) { if (k === "ink") kit.libero.ink = v; else kit.libero.colors = { ...cloths(true), [k]: v }; } else if (k === "ink") kit.ink = v; else kit.colors[k] = v; ALL.forEach(p => due.add(p)); flush(); kit = keepKit; }); }
+let live = 0; function liveColour(k, v) { cancelAnimationFrame(live); live = requestAnimationFrame(() => { const keepKit = kit; kit = JSON.parse(copy()); if (libero) { if (k === "ink") kit.libero.ink = v; else kit.libero.colors = { ...cloths(true), [k]: v }; } else if (k === "ink") kit.ink = v; else kit.colors[k] = v; onView().forEach(p => due.add(p)); flush(); kit = keepKit; }); }
 function sliders() {
   const i = kit.items[chosen], box = $("#chosen"); box.hidden = !i; if (!i) return; const p = pics[i.pic];
   $("#size").max = i.part === "torso" ? 420 : 200; $("#size").value = i.w; $("#turn").value = i.turn; $("#turnNow").textContent = Math.round(i.turn) + "°";
@@ -196,14 +221,14 @@ function wire() {
   $("#addText").onclick = () => { put({ text: "SPONSOR" }); $("#text").focus(); $("#text").select(); };
   $("#text").oninput = e => { const i = kit.items[chosen], r = i.w * Kit.ratio(i, pics); i.text = e.target.value.slice(0, 24); i.w = Math.min(420, Math.round(r / Kit.ratio(i, pics) * 10) / 10); redraw(partsOf(i)); }; $("#text").onchange = () => { const i = kit.items[chosen]; if (i && !i.text.trim()) removeItem(chosen); else changed([]); };
   for (const [id, key] of [["#size", "w"], ["#turn", "turn"]]) { $(id).oninput = e => { const i = kit.items[chosen]; i[key] = Number(e.target.value); redraw(partsOf(i)); $("#turnNow").textContent = Math.round(i.turn) + "°"; }; $(id).onchange = () => changed([]); }
-  $("#flat").onchange = e => change({ flat: e.target.checked }); $("#tint").onchange = e => change({ color: e.target.value }); $("#tintAuto").onclick = () => change({ color: undefined });
+  $("#again").onclick = () => { copyItem(); pasteItem(null); }; $("#flat").onchange = e => change({ flat: e.target.checked }); $("#tint").onchange = e => change({ color: e.target.value }); $("#tintAuto").onclick = () => change({ color: undefined });
   $("#whole").onchange = async e => { const i = kit.items[chosen], p = pics[i.pic]; try { pics[i.pic] = { ...(await toPic(p.raw, !e.target.checked)), name: p.name }; changed(); } catch (x) { say(x.message, true); } };
   $("#spots").replaceChildren(...Object.keys(SPOTS).map(n => { const b = el("button", { type: "button" }, n); b.onclick = () => { Object.assign(kit.items[chosen], fit(kit.items[chosen], SPOTS[n]), { turn: 0 }); changed(); showItem(kit.items[chosen]); }; return b; }));
   $("#undo").onclick = goBack; addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); goBack(); } });
   $("#startOver").onclick = () => { if (!confirm("Start again with an empty jersey? Your logos go too.")) return; kit = fresh(); pics = []; undo = []; before = copy(); chosen = -1; opened = null; try { localStorage.removeItem("bolley-kit"); } catch {} box("readwrite", s => s.delete("draft")).catch(() => {}); location.hash = "premade"; };
   $("#custom").onsubmit = sendCustom; $$("#cColours input").forEach(i => { i.oninput = () => redraw(); }); $("#ideaAdd").onclick = () => $("#ideaFile").click(); $("#ideaFile").onchange = async e => { const f = [...e.target.files]; e.target.value = ""; await addIdeas(f); }; $("#byCode").onsubmit = e => { e.preventDefault(); location.hash = "request/" + $("#code").value.trim().toUpperCase(); };
-  $$("#side button").forEach(b => { b.onclick = () => { libero = b.dataset.side === "libero"; $$("#side button").forEach(q => q.setAttribute("aria-pressed", q === b)); redraw(); lists(); }; });
-  $$("#sleeves button").forEach(b => { b.onclick = () => { stage?.long(b.dataset.long === "1"); $$("#sleeves button").forEach(q => q.setAttribute("aria-pressed", q === b)); }; });
+  $$("#side button").forEach(b => { b.onclick = () => { libero = b.dataset.side === "libero"; stage?.wear({ suits: finished ? finished.suits(libero) : null }); $$("#side button").forEach(q => q.setAttribute("aria-pressed", q === b)); redraw(); lists(); }; });
+  for (const [box, key] of [["#sleeves", "arms"], ["#fit", "fit"]]) $$(box + " button").forEach(b => { b.onclick = () => { stage?.wear({ [key]: b.dataset[key] }); $$(box + " button").forEach(q => q.setAttribute("aria-pressed", q === b)); redraw(); flush(); if (key === "fit" && b.dataset.fit === "loose" && finished && !Object.values(finished.suits(libero)).every(Boolean)) say("Parts of this jersey stay tight in the game: the neck or the length doesn't fit the loose one.", true); }; });
   $$("#views button").forEach(b => { b.onclick = () => stage?.look(b.dataset.view || "front", "whole"); });
   $$("#snap button").forEach(b => { const k = b.dataset.snap; b.setAttribute("aria-pressed", snapping[k]); b.onclick = () => { snapping[k] = !snapping[k]; b.setAttribute("aria-pressed", snapping[k]); try { localStorage.setItem("bolley-snap", JSON.stringify(snapping)); } catch {} say(snapping.jersey || snapping.logos ? "Logos snap to " + [snapping.jersey && "the jersey", snapping.logos && "other logos"].filter(Boolean).join(" and ") + "." : "Snapping is off."); }; });
   addEventListener("keydown", e => { if (e.key.toLowerCase() === "r" && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) stage?.look("front", "whole"); });
@@ -245,7 +270,7 @@ function sendCustom(e) {
 }
 const STATES = { talk: ["The staff is on it", "They write to you on Discord."], new: ["Sent to the staff", "Post this code in your Discord ticket, so we know the jersey is really from you."], live: ["In the game", "Your team wears it from the next time they put on the Team Kit."], no: ["Not this time", "Change it and send it again."], old: ["Replaced", "Your team has a newer kit now."] };
 async function open(code) { // a request by its code: into the page, to look at
-  const d = await API("kits/" + code), r = d.recipe; finished = null; undo = []; chosen = -1; who = { n: "10", name: "PLAYER" }; opened = d;
+  const d = await API("kits/" + code), r = d.recipe; finished = null; stage?.wear({ suits: null }); undo = []; chosen = -1; who = { n: "10", name: "PLAYER" }; opened = d;
   if (d.kind === "custom") { kit = fresh(); pics = []; before = copy(); return d; }
   pics = await Promise.all(d.pics.map(async p => ({ ...(await toPic(p.data, true)), data: p.data, name: p.name }))); const { ink, ...c } = r.colors, l = r.libero && (({ ink: i, ...q }) => ({ on: true, colors: q, ink: i }))(r.libero);
   kit = { design: r.design, colors: c, ink, own: true, libero: l || { on: false, colors: null, ink: null }, items: r.items }; before = copy(); if (teams.some(t => t.name === d.team)) pickTeam(d.team); return d;
@@ -260,7 +285,7 @@ function show() {
 }
 let hasDraft = false;
 async function route() {
-  const [kind = "", code = ""] = location.hash.slice(1).split("/"), was = desk.on; desk.on = kind === "desk"; finished = null; libero = false; $$("#side button").forEach(q => q.setAttribute("aria-pressed", q.dataset.side === "team"));
+  const [kind = "", code = ""] = location.hash.slice(1).split("/"), was = desk.on; desk.on = kind === "desk"; finished = null; libero = false; stage?.wear({ suits: null }); $$("#side button").forEach(q => q.setAttribute("aria-pressed", q.dataset.side === "team"));
   if (kind === "request" && /^[A-Z0-9]{8}$/.test(code)) { try { await open(code); } catch (e) { opened = null; step = "home"; say(e.status === 404 ? "There's no request with that code." : e.message, true); } }
   else if (desk.on) { opened = null; desk.show(); }
   else { if (was || (opened && (kind !== "make" || opened.kind === "custom"))) await draft(); opened = null; step = { premade: code ? "shirts" : "brands", make: "make", custom: "custom" }[kind] || "home"; if (step === "make") hasDraft = true; if (step === "brands") brands(); if (step === "shirts") { const b = BRANDS.find(q => q.id === code); if (b) shirts(b); else { step = "brands"; brands(); } } }
@@ -292,7 +317,7 @@ const desk = {
     if (!k) return; const act = (text, cls, fn) => Object.assign(el("button", { type: "button", className: cls }, text), { onclick: e => waitFor(e.target, text, () => fn(e.target)) }), post = (to, body = {}) => API(`desk/${k.code}/${to}`, { method: "POST", body: JSON.stringify(body) });
     const custom = k.kind === "custom", ready = !custom || !!finished, word = el("input", { type: "text", maxLength: 200, placeholder: "Why not? The team sees this." }), ids = el("textarea", { rows: 3, placeholder: "Picture ids, in this order: torso, right arm, left arm, right leg, left leg, long right arm, long left arm. Then the same for the libero." });
     const many = custom ? "5 or 7 for the team, then 5 or 7 for the libero if there's one" : kit.libero.on ? "14" : "7", contact = el("dl", {}, ...[["Roblox", k.who], ["Discord", k.discord]].filter(([, v]) => v).flatMap(([n, v]) => [el("dt", {}, n), el("dd", {}, v)]));
-    const file = el("input", { type: "file", accept: "image/png", multiple: true, hidden: true }); file.onchange = async () => { const f = [...file.files]; file.value = ""; try { finished = await desk.finished(f); redraw(); desk.draw(); say(finished.libero ? "The team's and the libero's jersey are on the player." : "It's on the player. Turn it round and look."); } catch (x) { say(x.message, true); } };
+    const file = el("input", { type: "file", accept: "image/png", multiple: true, hidden: true }); file.onchange = async () => { const f = [...file.files]; file.value = ""; try { finished = await desk.finished(f); stage?.wear({ suits: finished.suits(libero) }); redraw(); desk.draw(); say(finished.libero ? "The team's and the libero's jersey are on the player." : "It's on the player. Turn it round and look."); } catch (x) { say(x.message, true); } };
     const ink = finished && el("label", { className: "colour" }, Object.assign(el("input", { type: "color", value: finished.inks[libero ? 1 : 0] }), { oninput: e => { finished.inks[libero ? 1 : 0] = e.target.value; redraw(["torso", "rl"]); } }), el("span", {}, libero ? "Names on the libero jersey" : "Names and numbers"));
     box.append(el("section", { className: "decide" }, el("h3", {}, k.team), contact, k.note ? el("p", {}, `“${k.note}”`) : null, custom ? wish(opened) : null, k.sheet ? el("p", { className: "warn" }, "This team has picture ids in the sheet's Kit cell. Those count until you empty the cell.") : null,
       custom && k.state === "new" ? act("I'm talking to them", "quiet", async () => { await post("talk"); await desk.refresh(); say("The team sees that you're on it."); }) : null,
@@ -308,9 +333,10 @@ const desk = {
       const n = " " + f.name.toLowerCase().replace(/\.\w+$/, "").replace(/([a-z])(arm|leg)/g, "$1 $2").replace(/[^a-z]+/g, " ") + " ", side = / right /.test(n) ? "r" : / left /.test(n) ? "l" : "", part = /torso|shirt|body/.test(n) ? "torso" : / arm|sleeve/.test(n) && side ? side + "a" + (/long/.test(n) ? "l" : "") : / leg|shorts/.test(n) && side ? side + "l" : ""; if (!part) throw new Error(`${f.name}: the name doesn't say which part it is.`);
       const i = await load(await readFile(f)), S = Kit.shape(part), w = i.naturalWidth, h = i.naturalHeight; if (Math.abs(w / h - S.w / S.h) > .004 || h < S.h) throw new Error(`${f.name} is ${w} x ${h}. It has to be ${S.w} x ${S.h}.`); const c = onto(i, S.w, S.h), p = c.getContext("2d").getImageData(0, 0, S.w, S.h).data; let clear = 0; for (let q = 3; q < p.length; q += 4) if (p[q] < 10) clear++; if (clear < S.w * S.h * .2) throw new Error(`${f.name} has no see-through background.`);
       sets[/libero/.test(n) ? 1 : 0][part] = c; }
-    const need = ["torso", "ra", "la", "rl", "ll"], miss = s => need.filter(p => !s[p]).map(p => FILES[p].slice(2)), has = s => Object.keys(s).length > 0; if (miss(sets[0]).length) throw new Error("Still missing: " + miss(sets[0]).join(", ") + "."); if (has(sets[1]) && miss(sets[1]).length) throw new Error("The libero's still missing: " + miss(sets[1]).join(", ") + ".");
+    const need = ["torso", "ra", "la", "rl", "ll"], miss = s => need.filter(p => !s[p]).map(p => FILES[p].slice(2)), has = s => Object.keys(s).length > 0; // (counted before suits is kept in there)
+    const both = has(sets[1]); if (miss(sets[0]).length) throw new Error("Still missing: " + miss(sets[0]).join(", ") + "."); if (has(sets[1]) && miss(sets[1]).length) throw new Error("The libero's still missing: " + miss(sets[1]).join(", ") + ".");
     for (const s of sets) if (!!s.ral !== !!s.lal) throw new Error("Long sleeves need both arms."); const inkFor = s => { const d = s.torso.getContext("2d").getImageData(400, 371, 140, 140).data; let l = 0, n = 0; for (let q = 0; q < d.length; q += 40, n++) l += .3 * d[q] + .59 * d[q + 1] + .11 * d[q + 2]; return l / n / 255 > .6 ? DARK : BRIGHT; };
-    return { sets, libero: has(sets[1]), inks: [inkFor(sets[0]), has(sets[1]) ? inkFor(sets[1]) : DARK], ink(side) { return this.inks[side && this.libero ? 1 : 0]; }, show(part, side) { const s = sets[side && this.libero ? 1 : 0], c = Kit.canvas(Kit.shape(part).w, Kit.shape(part).h); c.getContext("2d").drawImage(s[part] || s[part.slice(0, 2)], 0, 0); return c; } };
+    return { sets, libero: both, inks: [inkFor(sets[0]), both ? inkFor(sets[1]) : DARK], ink(side) { return this.inks[side && this.libero ? 1 : 0]; }, suits(side) { const s = sets[side && this.libero ? 1 : 0]; return s.suits ??= { torso: Kit.suits(s.torso).Shirt, ra: Kit.suits(s.ra).Sleeve, la: Kit.suits(s.la).Sleeve, rl: Kit.suits(s.rl).Shorts, ll: Kit.suits(s.ll).Shorts }; }, show(part, side) { const s = sets[side && this.libero ? 1 : 0], c = Kit.canvas(Kit.shape(part).w, Kit.shape(part).h); c.getContext("2d").drawImage(s[part] || s[part.slice(0, 2)], 0, 0); return c; } };
   },
   async pictures(each) { // every picture of this jersey, one after the other
     chosen = -1; const list = []; if (finished) finished.sets.forEach((s, n) => { for (const p of ALL) if (s[p]) list.push([n ? "libero" : "team", p, () => s[p]]); }); else for (const side of kit.libero.on ? [false, true] : [false]) { const look = lookOf(side); for (const p of ALL) list.push([side ? "libero" : "team", p, () => Kit.paint(p, look)]); }
@@ -335,7 +361,7 @@ async function zip(files) {
 // ---- go
 (async () => {
   try { await document.fonts.load("800 40px 'Work Sans'"); } catch {}
-  stage = Stage($("#c")); if (!stage) $("#stage").classList.add("flat"); wire(); if (stage) hands($("#c")); await draft();
+  stage = Stage($("#c")); if (!stage) $("#stage").classList.add("flat"); wire(); if (stage) { hands($("#c")); wireCopies($("#c")); } await draft();
   try { const d = await API("state"), l = d.league || {}; teams = l.teams || []; people = l.players || []; } catch {}
   for (const id of ["#team", "#cTeam"]) $(id).replaceChildren(el("option", { value: "" }, "Choose…"), ...teams.map(t => el("option", { value: t.name }, t.name)), el("option", { value: "?" }, "Not in the list yet")); if (team) pickTeam(team);
   $("#cTeam").onchange = e => { $("#cOtherRow").hidden = e.target.value !== "?"; };

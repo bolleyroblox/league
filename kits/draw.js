@@ -15,8 +15,8 @@ const Kit = (() => {
   const LIMB = { w: 454, h: 1024, x0: 3.4, per: 440.3, front: 168.5, back: 388.6, right: 58.4, left: 278.6, top: 238, end: 641.8, cap: [3.4, 7.2, 110.1, 230.8] };
   const shape = part => (part === "torso" ? TORSO : LIMB);
   const HEM = 742, SHORTS = 380, SLEEVE = 410, WRIST = 642; // rows where the cloth ends
-  const CREW = "M120.5 299C99 299 82 262 82 205C82 150 99 114 120.5 114C142 114 159 150 159 205C159 262 142 299 120.5 299Z";
-  const NECK = "M120.5 306C102 288 83 240 83 190C83 142 99 114 120.5 114C142 114 158 142 158 190C158 240 139 288 120.5 306Z";
+  // the neck opening: exactly the one the game's loose shirt has (bk\gear\loose\neck.json), or the game keeps the shirt tight
+  const NECK = "M117.5 112.7Q120.5 112.4 123.4 112.7Q126.4 113 130.2 114.5Q134.1 116 136.8 118Q139.6 120 143.1 124Q146.6 128 149.7 134Q152.8 140 155.2 150Q157.8 160 158.8 170Q159.9 180 160 190Q160.1 200 159.8 210Q159.6 220 158.7 227.5Q157.8 235 156.8 242.5Q155.8 250 154.6 257.5Q153.2 265 151.6 272.5Q149.8 280 146.8 285Q143.8 290 139.8 295Q135.8 300 132.8 303Q129.7 306 127.5 308Q125.4 310 122.9 311Q120.5 312 118 311Q115.5 310 113.4 308Q111.2 306 108.2 303Q105 300 101.1 295Q97.15 290 94.1 285Q91.05 280 89.35 272.5Q87.65 265 86.35 257.5Q85.05 250 84.05 242.5Q83.05 235 82.2 227.5Q81.35 220 81.1 210Q80.85 200 80.9 190Q80.95 180 82.05 170Q83.15 160 85.65 150Q88.15 140 91.25 134Q94.35 128 97.85 124Q101.3 120 104.1 118Q106.9 116 110.7 114.5Q114.5 113 117.5 112.7Z";
 
   // ---- colours
   const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
@@ -123,7 +123,7 @@ const Kit = (() => {
       box(ctx, deep(c.main, .18), 0, HEM - 13, S.w, 1); stitch(HEM - 11); stitch(HEM - 7);
       box(ctx, c.shorts, 0, HEM, S.w, 24); box(ctx, "rgba(0,0,10,.35)", 0, HEM, S.w, 3); // (the shorts under the shirt's hem)
       box(ctx, c.shorts, 0, 756, cap[2] + 8, 250);
-      const line = cut.neck === "crew" ? CREW : NECK, neck = new Path2D(line), wide = cut.thin ? 12 : 23; ctx.save(); ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(0,0,14,.22)"; ctx.lineWidth = wide + 4; ctx.stroke(neck); ctx.strokeStyle = edge("collar"); ctx.lineWidth = wide; ctx.stroke(neck); ctx.strokeStyle = "rgba(0,0,14,.13)"; ctx.lineWidth = 1; if (!cut.thin) ctx.stroke(new Path2D(line.replace(/^M120.5 (\d+)/, (_, y) => "M120.5 " + (+y + 5))));
+      const neck = new Path2D(NECK), wide = cut.thin ? 12 : 23; ctx.save(); ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(0,0,14,.22)"; ctx.lineWidth = wide + 4; ctx.stroke(neck); ctx.strokeStyle = edge("collar"); ctx.lineWidth = wide; ctx.stroke(neck); ctx.strokeStyle = "rgba(0,0,14,.13)"; ctx.lineWidth = 1; if (!cut.thin) { ctx.save(); ctx.translate(0, 5); ctx.stroke(neck); ctx.restore(); }
       ctx.globalCompositeOperation = "destination-out"; ctx.fill(neck); ctx.restore();
     } else if (leg) { stitch(end - 11); stitch(end - 7); box(ctx, "rgba(0,0,10,.18)", 0, end - 1.5, S.w, 1.5); }
     else { const h = part.length === 3 ? 18 : 20; box(ctx, edge("cuff"), 0, end - h, S.w, h); box(ctx, "rgba(0,0,14,.22)", 0, end - h - 1.5, S.w, 1.5); ctx.fillStyle = "rgba(0,0,14,.05)"; for (let x = 0; x < S.w; x += 4) ctx.fillRect(x, end - h, 2, h); }
@@ -162,6 +162,21 @@ const Kit = (() => {
     const S = shape(part), out = canvas(S.w, S.h), ctx = out.getContext("2d"); ctx.drawImage(base, 0, 0); place(ctx, part, look); return out;
   }
 
+  // ---- the undershirt, as the game draws it (Character.KitPrint): the sleeve's main colour under the sleeve's own cloth, down to the wrist
+  const pixels = c => c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, c.width, c.height);
+  function mainColour(d, w, h, from, to) { const found = {}; let best = null; for (let y = Math.round(from * h); y <= Math.round(to * h); y += 4) for (let x = 0; x <= w * .95; x += 4) { const i = (y * w + x) * 4; if (d[i + 3] !== 255) continue; const k = (d[i] / 20 | 0) * 10000 + (d[i + 1] / 20 | 0) * 100 + (d[i + 2] / 20 | 0), e = found[k] ??= [0, 0, 0, 0]; e[0]++; for (let q = 0; q < 3; q++) e[q + 1] += d[i + q]; if (!best || e[0] > best[0]) best = e; } return best && best.slice(1).map(v => v / best[0]); }
+  function under(sleeve) {
+    const { width: w, height: h } = sleeve, p = pixels(sleeve), d = p.data, c = mainColour(d, w, h, .235, .42) || [255, 255, 255], dark = .3 * c[0] + .59 * c[1] + .11 * c[2] < 120, wrist = Math.floor(.627 * h), hem = new Float32Array(w).fill(-14), out = canvas(w, h);
+    for (let y = 0; y < wrist; y++) { const seam = Math.abs(y - (wrist - 22)) <= 1 ? (dark ? 1.35 : .8) : 1; for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, a = d[i + 3]; if (a === 255) { hem[x] = y; continue; } const l = (1 + .018 * Math.sin((x + 1) * 1.9)) * seam * (1 - .2 * Math.max(1 - (y - hem[x]) / 14, 0)), s = a / 255; for (let q = 0; q < 3; q++) d[i + q] = Math.round(d[i + q] * s + Math.min(c[q] * l, 255) * (1 - s)); d[i + 3] = 255; } }
+    out.getContext("2d").putImageData(p, 0, 0); return out;
+  }
+  // which loose pieces a picture suits, by the game's own rule (Character.JerseyShell, CUTS): { Shirt, Sleeve, Shorts }
+  const CUTS = { Shirt: { rows: [.285, .70], not: [.10, .24, .10, .315], open: [.135, .205, .14, .27] }, Sleeve: { rows: [.245, .395], ends: .415 }, Shorts: { rows: [.245, .350], ends: .388 } };
+  function suits(c) {
+    const { width: w, height: h } = c, d = pixels(c).data, drawn = (from, to, l = .02, r = .97, not) => { let n = 0, hit = 0; for (let y = Math.round(from * h); y < Math.round(to * h); y += 3) for (let x = Math.round(w * l); x <= Math.round(w * r); x += 3) { if (not && x > not[0] * w && x < not[1] * w && y > not[2] * h && y < not[3] * h) continue; n++; if (d[(y * w + x) * 4 + 3] > 8) hit++; } return n ? hit / n : 0; };
+    return Object.fromEntries(Object.entries(CUTS).map(([k, q]) => [k, drawn(...q.rows, .02, .97, q.not) >= .98 && (!q.ends || drawn(q.ends, .45) <= .03) && (!q.open || drawn(q.open[2], q.open[3], q.open[0], q.open[1]) <= .03)]));
+  }
+
   // ---- the name and the numbers, as KitPrint puts them on (its PLACES, its rules for long names)
   let GLYPHS = {}; const setGlyphs = g => { GLYPHS = g; };
   const PLACES = { torso: [["n", 120.5, 408, 84, 6, 150], ["name", 470.5, 328, 30, 3.8, 176], ["n", 470.5, 371, 140, 10, 190]], rl: [["n", 140.5, 321, 41, 3, 46]] };
@@ -180,5 +195,5 @@ const Kit = (() => {
     return null;
   }
   const tools = { hash, noise, smooth, clamp, lerp, glass, deep, pale, mix, light, contrast, sheet, box, wave, outer, canvas, TAU };
-  return { tools, DESIGNS, TORSO, LIMB, shape, ends, paint, words, stamp, clash, ratio, setMark, setGlyphs, MARKS, contrast, light, mix, canvas };
+  return { tools, DESIGNS, TORSO, LIMB, shape, ends, paint, under, suits, words, stamp, clash, ratio, setMark, setGlyphs, MARKS, contrast, light, mix, canvas };
 })();
