@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bolley jersey maker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Make your team's jersey for the Bolley League: pick a premade one and put your logos on it, or ask the staff for a custom one.">
+<link rel="icon" href="data:image/svg+xml;base64,{{ICON}}">
+<style>{{CSS}}</style>
+</head>
+<body class="kits">
+{{NOTICE}}<header class="bar"><a href="{{HOME}}" aria-label="Bolley match centre">{{LOGO}}</a><h1><a href="#">Jersey maker</a></h1><a class="to" href="{{HOME}}">Match centre</a></header>
+<div class="shop">
+<div id="stage" class="stage">
+<canvas id="c" tabindex="0" role="application" aria-label="Your jersey on a player. Drag to turn the player, drag a logo to move it. With a logo chosen: arrow keys move it, plus and minus change its size, square brackets turn it, Delete removes it."></canvas>
+<div id="side" class="seg top" role="group" aria-label="Which shirt"><button type="button" data-side="team" aria-pressed="true">Team</button><button type="button" data-side="libero" aria-pressed="false">Libero</button></div>
+<div id="sleeves" class="seg top end" role="group" aria-label="Sleeves"><button type="button" data-long="0" aria-pressed="true">Short sleeves</button><button type="button" data-long="1" aria-pressed="false">Long</button></div>
+<div id="views" class="seg low" role="group" aria-label="Turn the player"><button type="button" data-view="front">Front</button><button type="button" data-view="right">Right</button><button type="button" data-view="back">Back</button><button type="button" data-view="left">Left</button></div>
+<button type="button" id="nextPlayer" class="next" hidden>Next player</button>
+</div>
+<div class="panel">
+<div id="office"></div>
+<section id="answer"></section>
+<section class="home"><h2>Make your team's jersey</h2>
+<a class="way" href="#premade"><b>Premade</b><span>Pick a team shirt, change its colours and put your logos and sponsors on it.</span></a>
+<a class="way" href="#custom"><b>Custom</b><span>Tell the staff what you want. They design it and talk to you on Discord.</span></a>
+<a id="goOn" class="quiet go" href="#make" hidden>Go on with your jersey</a>
+<form id="byCode"><label class="field"><span>Already sent one? See how it's going</span><span class="pair"><input type="text" id="code" required pattern="[A-Za-z0-9]{8}" maxlength="8" placeholder="Your code" title="The 8 letters and numbers you got" autocomplete="off"><button type="submit" class="quiet">Open</button></span></label></form></section>
+<section class="brands"><a class="back" href="#">Back</a><h2>Pick a brand</h2><div id="brands" class="cards"></div></section>
+<section class="shirts"><a class="back" href="#premade">Brands</a><h2 id="brandName"></h2><p class="sub">You can change every colour afterwards.</p><div id="shirts" class="cards"></div></section>
+<section class="custom"><a class="back" href="#">Back</a><h2>Custom jersey</h2><p class="sub">The staff reads this and writes to you on Discord to work it out with you.</p>
+<form id="custom">
+<label class="field"><span>Your team</span><select id="cTeam"></select></label>
+<label id="cOtherRow" class="field" hidden><span>Team name</span><input type="text" id="cOther" maxlength="40" autocomplete="off"></label>
+<label class="field"><span>Your Roblox name</span><input type="text" id="cWho" maxlength="21" required pattern="@?\w{3,20}" title="3 to 20 letters, numbers or _" autocomplete="off"></label>
+<label class="field"><span>Your Discord name</span><input type="text" id="cDiscord" maxlength="37" required pattern="@?[A-Za-z0-9._]{2,32}(#[0-9]{4})?" title="Your Discord username, like bolley.fan" autocomplete="off"></label>
+<label class="field"><span>What should it look like?</span><textarea id="idea" rows="5" maxlength="1000" minlength="10" required placeholder="The style, what goes where, a jersey you like"></textarea></label>
+<fieldset id="cColours"><legend>Team colours</legend><input type="color" value="#16275a" aria-label="First colour"><input type="color" value="#ffffff" aria-label="Second colour"><input type="color" value="#f4d35e" aria-label="Third colour"></fieldset>
+<div class="field"><span>Your logo, sponsors, and pictures of jerseys you like (up to 6)</span><button type="button" id="ideaAdd" class="quiet">Add pictures</button><input type="file" id="ideaFile" accept="image/png,image/jpeg,image/webp" multiple hidden><ul id="ideas" class="ideas"></ul></div>
+<label class="check"><input type="checkbox" required><span>We're allowed to use these logos</span></label>
+<button type="submit" class="cta big">Send it to the staff</button>
+</form></section>
+<section class="make first"><a id="change" class="back" href="#premade">Another shirt</a><h2 id="shirtName"></h2></section>
+<section class="make"><h2 id="coloursFor">Colours</h2><div id="palettes"></div><div id="colours"></div><button type="button" id="auto" class="quiet" hidden>Pick them for me again</button></section>
+<section class="make"><h2>Logos and sponsors</h2>
+<p class="sub">Put them on, then drag them on the player to wherever you want.</p>
+<div class="row"><button type="button" id="add" class="cta">Add a picture</button><button type="button" id="addText" class="quiet">Add text</button><input type="file" id="file" accept="image/png,image/jpeg,image/webp" multiple hidden></div>
+<ul id="items"></ul><p id="maker" class="sub"></p>
+<div id="chosen" hidden>
+<label id="textRow" class="field"><span>Text</span><input type="text" id="text" maxlength="24" autocomplete="off"></label>
+<label class="slide"><span>Size</span><input type="range" id="size" min="8" max="420" step="1"></label>
+<label class="slide"><span>Turn</span><input type="range" id="turn" min="-180" max="180" step="1"><output id="turnNow">0°</output></label>
+<label id="wholeRow" class="check"><input type="checkbox" id="whole"><span>Take the plain background away</span></label>
+<label id="flatRow" class="check"><input type="checkbox" id="flat"><span>One colour, on both shirts the colour of the names</span></label>
+<div id="tintRow" class="tint"><label class="colour"><input type="color" id="tint"><span>Its colour</span></label><button type="button" id="tintAuto" class="quiet">Same as the names</button></div>
+<div id="spots" role="group" aria-label="Put it here"></div>
+</div>
+</section>
+<section class="make"><h2>Send it to the staff</h2>
+<p class="sub">The staff looks at it and puts it in the game. Names and numbers aren't part of it: the game prints every player's own.</p>
+<ul id="notes" hidden></ul>
+<form id="send">
+<label class="field"><span>Your team</span><select id="team"></select></label>
+<label id="otherRow" class="field" hidden><span>Team name</span><input type="text" id="other" maxlength="40" autocomplete="off"></label>
+<label class="field"><span>Your Roblox name</span><input type="text" id="who" maxlength="21" required pattern="@?\w{3,20}" title="3 to 20 letters, numbers or _" autocomplete="off"></label>
+<label class="field"><span>Your Discord name, if we have a question (you can leave this empty)</span><input type="text" id="discord" maxlength="37" pattern="@?[A-Za-z0-9._]{2,32}(#[0-9]{4})?" title="Your Discord username, like bolley.fan" autocomplete="off"></label>
+<label class="field"><span>Anything we should know? (you can leave this empty)</span><input type="text" id="note" maxlength="200" autocomplete="off"></label>
+<label class="check"><input type="checkbox" id="liberoOn" checked><span>Make the libero jersey too</span></label>
+<label class="check"><input type="checkbox" required><span>We're allowed to use these logos</span></label>
+<button type="submit" class="cta big">Send it to the staff</button>
+</form>
+<div class="row end"><button type="button" id="undo" class="quiet" disabled>Undo</button><button type="button" id="startOver" class="quiet">Start again</button></div>
+</section>
+</div>
+</div>
+<p id="say" class="say" role="status" aria-live="polite"></p>
+<script>
+{{APP}}</script>
+</body>
+</html>
