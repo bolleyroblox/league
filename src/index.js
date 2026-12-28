@@ -8,6 +8,7 @@
 //   GET  /api/team/<short>    a team's attacks and receives over its finished matches; /photo: its own photo (src/team-photos.js)
 //   GET  /api/league          the teams' names, the players' ids and shirts { id: [number, team, name, cm, the photo's model, captain 1 or 0, libero 1 or 0] } and kits { team: [name, five picture ids, colour, the libero's five, their colour, the two long sleeves, the libero's two] }, for the game (Modules.Player.LeagueSlots, LeagueTeams, TeamKits)
 //   GET  /api/photos          how the photos that make themselves are doing (src/photos.js)
+//   /api/kits, /api/desk      the kit maker: teams ask for a kit, the league says yes or no (src/kits.js; the desk with the secret DESK_KEY)
 //   GET  /api/live            WebSocket: { t: "hello" }, { t: "patch" }, { t: "gone" }, { t: "league" }
 //
 // Everything is in one Durable Object with its own small database. The sheet has the tabs Players, Teams and Matches; it's read again
@@ -16,6 +17,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { Booth } from "./photos.js";
 import { Album } from "./team-photos.js";
+import { Wardrobe, MOST_BODY } from "./kits.js";
 
 const SHEET_AGE = 60e3, PICS_AGE = 24 * 3600e3, IDS_AGE = 3600e3; // milliseconds
 const STOPPED = 5 * 60; // seconds without a word from the game: a live match shows as interrupted (it sends at least one a minute)
@@ -40,6 +42,9 @@ export default {
 			if (request.method !== "POST") return json({ error: "POST only" }, 405);
 			if (!env.LEAGUE_KEY || !(await same(request.headers.get("X-League-Key") || "", env.LEAGUE_KEY))) return json({ error: "wrong password" }, 403);
 			if (Number(request.headers.get("Content-Length") || 0) > MAX_BODY) return json({ error: "too big" }, 413);
+		} else if (/^\/api\/(kits|desk)(\/|$)/.test(url.pathname)) { // (the desk's password is checked inside, where wrong ones are counted)
+			if (request.method !== "GET" && request.method !== "POST") return json({ error: "GET or POST only" }, 405);
+			if (Number(request.headers.get("Content-Length") || 0) > MOST_BODY) return json({ error: "That's too big." }, 413);
 		} else if (request.method !== "GET") return json({ error: "GET only" }, 405);
 		return env.LEAGUE.get(env.LEAGUE.idFromName("league")).fetch(request);
 	},
@@ -156,7 +161,7 @@ export class League extends DurableObject {
 		this.sql.exec("CREATE TABLE IF NOT EXISTS lands (id INTEGER PRIMARY KEY, code TEXT)");
 		this.sql.exec("CREATE TABLE IF NOT EXISTS store (key TEXT PRIMARY KEY, value TEXT, at INTEGER)");
 		this.sql.exec("CREATE TABLE IF NOT EXISTS cards (id INTEGER PRIMARY KEY, card TEXT)");
-		this.booth = new Booth(this); this.album = new Album(this);
+		this.booth = new Booth(this); this.album = new Album(this); this.wardrobe = new Wardrobe(this);
 		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
 	}
 	rows(query, ...values) { return this.sql.exec(query, ...values).toArray(); }
@@ -176,6 +181,11 @@ export class League extends DurableObject {
 			let list = null; try { list = cards(JSON.parse(body)); } catch {}
 			return list ? json(await this.people(list)) : json({ error: "not players" }, 400);
 		}
+		if (/^\/api\/desk(\/|$)/.test(url.pathname)) {
+			if (await this.wardrobe.often(request, "desk", 12, 3600e3, false)) return json({ error: "Too many wrong passwords. Try again in an hour." }, 429);
+			if (!this.env.DESK_KEY || !(await same(request.headers.get("X-Kits-Key") || "", this.env.DESK_KEY))) { await this.wardrobe.often(request, "desk", 12, 3600e3); return json({ error: "That's not the password." }, 403); }
+		}
+		if (/^\/api\/(kits|desk)(\/|$)/.test(url.pathname)) return this.wardrobe.fetch(request, url, json);
 		if (url.pathname === "/api/live") {
 			if (request.headers.get("Upgrade") !== "websocket") return json({ error: "WebSocket only" }, 426);
 			const pair = new WebSocketPair(); this.ctx.acceptWebSocket(pair[1]);
@@ -276,7 +286,7 @@ export class League extends DurableObject {
 			sources[tab] = body;
 		}));
 		const league = readSheet(sources); if (!league.players.length) throw new Error("no players in the sheet: the last good list stays");
-		await this.identify(league);
+		this.wardrobe.dress(league.teams); await this.identify(league);
 		this.write("league", league); await this.booth.wake();
 		this.ctx.waitUntil(this.album.check(league.teams));
 		if (old && JSON.stringify(old.value) === JSON.stringify(league)) return;
