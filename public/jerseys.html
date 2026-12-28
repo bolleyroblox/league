@@ -25,15 +25,15 @@ body.kits{--cut:polygon(0 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%
 .bar .logo{width:112px;display:block;color:#fff}.bar h1 a{color:inherit;text-decoration:none}.bar h1{color:#fff;font-size:17px;font-weight:700;margin:0;padding-left:22px;border-left:1px solid #ffffff38;line-height:1.5}.bar .to{margin-left:auto;color:#dfe5ff;text-decoration:none;font-weight:600}.bar .to:hover{color:#fff;text-decoration:underline}
 .shop{display:grid;grid-template-columns:minmax(0,1fr) minmax(400px,470px);align-items:start}
 .stage{position:sticky;top:60px;height:calc(100vh - 60px);height:calc(100dvh - 60px);background:radial-gradient(90% 62% at 50% 40%,#39427f,#1b2050 58%,#0f1236);color:#fff;overflow:hidden}
-.stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-4px}.stage canvas.holding{cursor:grabbing}
+.stage{container-type:inline-size}.stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-4px}.stage canvas.holding{cursor:grabbing}
 .stage.drop::after{content:"Drop your logo";position:absolute;inset:14px;display:grid;place-items:center;border:3px dashed var(--cyan);background:#0c0c35b0;font-size:26px;font-weight:700;pointer-events:none}
 .stage.flat::before{content:"This browser can't show the 3D player. Try Chrome, Edge, Firefox or Safari.";position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;font-weight:600}
 .seg{position:absolute;display:flex;background:#0c0c35d9;clip-path:var(--cut)}.seg button,.next{background:none;border:0;color:#c9d0f3;font-weight:600;font-size:15px;padding:0 16px;min-height:44px;cursor:pointer}.seg button:hover,.next:hover{color:#fff}.seg button[aria-pressed=true]{background:#fff;color:var(--navy)}
-.seg.top{top:18px;left:18px}.seg.end{left:auto;right:18px}.seg.low{bottom:20px;left:50%;translate:-50%}.next{position:absolute;right:18px;bottom:20px;background:#0c0c35d9;clip-path:var(--cut)}
+.seg.top{top:18px;left:18px}.seg.end{left:auto;right:18px}.seg.mid{top:18px;left:50%;translate:-50%;align-items:center}.seg span{padding:0 4px 0 16px;color:#c9d0f3;font-size:15px}.seg button{white-space:nowrap}#snap button{position:relative;padding-left:34px}#snap button::before{content:"";position:absolute;left:12px;top:50%;width:14px;height:14px;translate:0 -50%;border:2px solid currentColor}#snap button[aria-pressed=true]{background:none;color:#fff}#snap button[aria-pressed=true]::before{background:var(--cyan);border-color:var(--cyan)}.seg.low{bottom:20px;left:50%;translate:-50%}.next{position:absolute;right:18px;bottom:20px;background:#0c0c35d9;clip-path:var(--cut)}
 .panel{padding:26px max(2.4vw,24px) 60px 30px}.panel section+section{margin-top:0}.panel>section{margin-bottom:38px}.panel h2{font-size:24px;margin-bottom:12px}.panel .sub{margin:-4px 0 14px;font-size:15px}
 /* the steps: only the sections of the one you're at */
 .panel>section,#office{display:none}[data-step=home] .home,[data-step=brands] .brands,[data-step=shirts] .shirts,[data-step=custom] .custom,[data-step=make] .make,[data-step=sent] #answer,[data-step=desk] #office,[data-step=desk].picked[data-kind=premade] .make{display:block}
-.stage .seg.top,.stage .next{display:none}[data-step=make] .seg.top,[data-step=sent] .seg.top,[data-step=desk].picked .seg.top{display:flex}[data-step=sent][data-kind=custom] .seg.top{display:none}[data-step=make] .next,[data-step=desk].picked .next{display:block}
+.stage .seg.top,.stage .seg.mid,.stage .next{display:none}[data-step=make] .seg.mid,[data-step=desk].picked[data-kind=premade] .seg.mid{display:flex}[data-step=make] .seg.top,[data-step=sent] .seg.top,[data-step=desk].picked .seg.top{display:flex}[data-step=sent][data-kind=custom] .seg.top{display:none}[data-step=make] .next,[data-step=desk].picked .next{display:block}
 .home h2,.brands h2,.shirts h2,.custom h2{font-size:32px;margin-bottom:16px}.shirts .sub,.custom .sub{margin-top:-8px}
 .way{display:block;background:var(--pale);color:inherit;text-decoration:none;padding:22px 24px 24px;margin-bottom:12px;clip-path:var(--cut);border-left:4px solid var(--blue)}.way b{display:block;font-size:26px;font-weight:800;line-height:1.2;margin-bottom:6px}.way span{color:var(--soft)}.way:hover{background:var(--line)}
 .go{display:block;text-decoration:none;color:inherit;text-align:center;margin-top:20px}#byCode{margin-top:34px;border-top:1px solid var(--line);padding-top:18px}.pair{display:flex!important;gap:8px}.pair input{flex:1;text-transform:uppercase}.pair input::placeholder{text-transform:none}
@@ -50,7 +50,7 @@ body.kits{--cut:polygon(0 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%
 .colour{display:flex;align-items:center;gap:12px;min-height:46px;font-weight:600;font-size:15px;cursor:pointer}.colour input{appearance:none;width:44px;height:36px;flex:none;border:1px solid var(--line);background:none;padding:0;cursor:pointer}.colour input::-webkit-color-swatch-wrapper{padding:0}.colour input::-webkit-color-swatch{border:0;border-radius:0}.colour input::-moz-color-swatch{border:0;border-radius:0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.row.end{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
 .cta,.quiet{border:0;min-height:44px;padding:9px 18px;font-weight:600;cursor:pointer;clip-path:var(--cut)}.cta{background:light-dark(#1737d1,#4f7dff);color:light-dark(#fff,#080a22)}.cta:hover{background:light-dark(#0f27a0,#7a9dff)}.quiet{background:var(--pale)}.quiet:hover{background:var(--line)}.cta:disabled,.quiet:disabled{opacity:.55;cursor:default}.big{width:100%;min-height:54px;font-size:18px;margin-top:8px}
-#items{list-style:none;margin:16px 0 0;padding:0}#items li{display:flex;border-top:1px solid var(--line)}#items li:last-child{border-bottom:1px solid var(--line)}
+#items{list-style:none;margin:16px 0 0;padding:0;max-height:380px;overflow:auto;position:relative}#count{font-size:15px;font-weight:600;color:var(--soft);margin-left:6px}#items li{display:flex;border-top:1px solid var(--line)}#items li:last-child{border-bottom:1px solid var(--line)}
 .item{flex:1;display:flex;align-items:center;gap:14px;background:none;border:0;padding:7px 4px;text-align:left;font-weight:600;cursor:pointer;overflow:hidden}.item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.item small{display:block;color:var(--soft);font-weight:500;font-size:13px;line-height:1.3}.item canvas{width:72px;height:48px;flex:none}.item:hover{background:var(--pale)}.item[aria-pressed=true]{background:var(--pale);box-shadow:inset 4px 0 var(--cyan);padding-left:14px}
 .x{border:0;background:none;width:46px;font-size:24px;line-height:1;color:var(--soft);cursor:pointer}.x:hover{color:var(--ink)}
 #chosen{background:var(--pale);padding:16px 18px 18px;margin-top:12px;display:grid;gap:8px}
@@ -71,6 +71,7 @@ body.kits{--cut:polygon(0 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%
 @media(prefers-reduced-motion:no-preference){.say{transition:opacity .2s,translate .2s}}
 @media(max-width:900px){.shop{grid-template-columns:minmax(0,1fr)}.stage{height:52vh;height:52dvh;min-height:330px;z-index:3}.panel{padding:22px 16px 50px}.seg button,.next{font-size:14px;padding:0 11px}.seg.top{top:10px;left:10px}.seg.end{left:auto;right:10px}.seg.low{bottom:10px;left:10px;translate:none}.next{right:10px;bottom:10px}.bar{gap:14px}.bar h1{padding-left:14px}}
 @media(max-width:420px){.bar .to{display:none}#colours{grid-template-columns:1fr}.cards{gap:8px}}
+@container(max-width:760px){.seg.mid{top:72px;left:18px;translate:none}}@container(max-width:560px){.seg.mid{top:62px;left:10px}.seg.mid span{display:none}.next{bottom:62px}}
 </style>
 </head>
 <body class="kits">
@@ -80,7 +81,8 @@ body.kits{--cut:polygon(0 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%
 <canvas id="c" tabindex="0" role="application" aria-label="Your jersey on a player. Drag to turn the player, drag a logo to move it. With a logo chosen: arrow keys move it, plus and minus change its size, square brackets turn it, Delete removes it."></canvas>
 <div id="side" class="seg top" role="group" aria-label="Which shirt"><button type="button" data-side="team" aria-pressed="true">Team</button><button type="button" data-side="libero" aria-pressed="false">Libero</button></div>
 <div id="sleeves" class="seg top end" role="group" aria-label="Sleeves"><button type="button" data-long="0" aria-pressed="true">Short sleeves</button><button type="button" data-long="1" aria-pressed="false">Long</button></div>
-<div id="views" class="seg low" role="group" aria-label="Turn the player"><button type="button" data-view="front">Front</button><button type="button" data-view="right">Right</button><button type="button" data-view="back">Back</button><button type="button" data-view="left">Left</button></div>
+<div id="views" class="seg low" role="group" aria-label="Turn the player"><button type="button" data-view="front">Front</button><button type="button" data-view="right">Right</button><button type="button" data-view="back">Back</button><button type="button" data-view="left">Left</button><button type="button" title="Back to the whole player (R)">Reset view</button></div>
+<div id="snap" class="seg mid" role="group" aria-label="Snapping while you drag"><span>Snap to</span><button type="button" data-snap="jersey" aria-pressed="true" title="The jersey's middle and edges, the numbers and the maker's logo">Jersey</button><button type="button" data-snap="logos" aria-pressed="true" title="Your other logos and texts">Logos</button></div>
 <button type="button" id="nextPlayer" class="next" hidden>Next player</button>
 </div>
 <div class="panel">
@@ -101,14 +103,14 @@ body.kits{--cut:polygon(0 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%
 <label class="field"><span>Your Discord name</span><input type="text" id="cDiscord" maxlength="37" required pattern="@?[A-Za-z0-9._]{2,32}(#[0-9]{4})?" title="Your Discord username, like bolley.fan" autocomplete="off"></label>
 <label class="field"><span>What should it look like?</span><textarea id="idea" rows="5" maxlength="1000" minlength="10" required placeholder="The style, what goes where, a jersey you like"></textarea></label>
 <fieldset id="cColours"><legend>Team colours</legend><input type="color" value="#16275a" aria-label="First colour"><input type="color" value="#ffffff" aria-label="Second colour"><input type="color" value="#f4d35e" aria-label="Third colour"></fieldset>
-<div class="field"><span>Your logo, sponsors, and pictures of jerseys you like (up to 6)</span><button type="button" id="ideaAdd" class="quiet">Add pictures</button><input type="file" id="ideaFile" accept="image/png,image/jpeg,image/webp" multiple hidden><ul id="ideas" class="ideas"></ul></div>
+<div class="field"><span>Your logo, sponsors, and pictures of jerseys you like (up to 10)</span><button type="button" id="ideaAdd" class="quiet">Add pictures</button><input type="file" id="ideaFile" accept="image/png,image/jpeg,image/webp" multiple hidden><ul id="ideas" class="ideas"></ul></div>
 <label class="check"><input type="checkbox" required><span>We're allowed to use these logos</span></label>
 <button type="submit" class="cta big">Send it to the staff</button>
 </form></section>
 <section class="make first"><a id="change" class="back" href="#premade">Another shirt</a><h2 id="shirtName"></h2></section>
 <section class="make"><h2 id="coloursFor">Colours</h2><div id="palettes"></div><div id="colours"></div><button type="button" id="auto" class="quiet" hidden>Pick them for me again</button></section>
-<section class="make"><h2>Logos and sponsors</h2>
-<p class="sub">Put them on, then drag them on the player to wherever you want.</p>
+<section class="make"><h2>Logos and sponsors <small id="count"></small></h2>
+<p class="sub">Put them on, then drag them on the player to wherever you want. The wheel zooms to where you point, the middle mouse button moves the camera. Hold Alt to drag without snapping.</p>
 <div class="row"><button type="button" id="add" class="cta">Add a picture</button><button type="button" id="addText" class="quiet">Add text</button><input type="file" id="file" accept="image/png,image/jpeg,image/webp" multiple hidden></div>
 <ul id="items"></ul><p id="maker" class="sub"></p>
 <div id="chosen" hidden>
@@ -329,6 +331,7 @@ const Kit = (() => {
 // is its FakeHead. The shapes are built here from those measurements. Drawn with WebGL, no library.
 //   const stage = Stage(canvas);  stage.set(part, picture);  stage.long(true);  stage.look("front");  stage.hold(true): the idle waits
 //   stage.pick(x, y) -> { part, x, y }: what's under a point of the screen, in the picture's pixels
+//   stage.pan(dx, dy): the camera goes along with the mouse (screen pixels); stage.zoom(f, x, y): nearer to that point; stage.visit(part, x, y, w): to a logo
 let IDLE = []; // the idle: a look every 0.1 s (kits/idle.json; build.py puts it there): x y z of every joint in tenths of a degree, the hips' place too
 const Stage = canvas => {
   const gl = canvas.getContext("webgl2", { antialias: true, alpha: true, preserveDrawingBuffer: true }); if (!gl) return null;
@@ -421,7 +424,7 @@ const Stage = canvas => {
   set("face", face);
   function render(w, h, c, box) { // box: how much of the body has to fit, and its middle's height
     const f = 1 / Math.tan(13 * rad), aspect = w / h, dist = Math.max(box.h / 2, box.w / 2 / aspect) * f + 1, n = 1, fa = 90;
-    const world = chain(move(0, 0, -dist), rx(c.pitch * rad), ry(c.yaw * rad + Math.PI), move(0, -box.y, 0)); // (the front looks to -z, so the camera stands there)
+    const world = chain(move(0, 0, -dist), rx(c.pitch * rad), ry(c.yaw * rad + Math.PI), move(-(box.x || 0), -box.y, -(box.z || 0))); // (the front looks to -z, so the camera stands there)
     const view = mul(new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0]), world), eye = invert(world).slice(12, 15);
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(ground); gl.disable(gl.CULL_FACE); gl.depthMask(false); gl.uniformMatrix4fv(GV, false, view); gl.bindVertexArray(floor.vao); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0); gl.depthMask(true); gl.enable(gl.CULL_FACE);
@@ -431,10 +434,10 @@ const Stage = canvas => {
       gl.bindVertexArray(s.vao); gl.drawElements(gl.TRIANGLES, s.I.length, gl.UNSIGNED_SHORT, 0); }
     return view;
   }
-  const WHOLE = { h: 11.1, w: 5.4, y: -1.5 }, near = { torso: { h: 5.7, w: 4.5, y: .35 }, arm: { h: 4.4, w: 3.2, y: .8 }, leg: { h: 4.6, w: 3.4, y: -2.6 }, whole: WHOLE }; let frameBox = { ...WHOLE }, boxGoal = null;
+  const WHOLE = { h: 11.1, w: 5.4, x: 0, y: -1.5, z: 0 }, near = { torso: { h: 5.7, w: 4.5, x: 0, y: .35, z: 0 }, whole: WHOLE }; let frameBox = { ...WHOLE }, boxGoal = null;
   function tick(now) {
     const gone = Math.min(.1, (now - before) / 1000); before = now;
-    if (goal) { let d = ((goal.yaw - cam.yaw + 540) % 360) - 180; cam.yaw += d * .18; cam.pitch += (goal.pitch - cam.pitch) * .18; if (boxGoal) for (const k in frameBox) frameBox[k] += (boxGoal[k] - frameBox[k]) * .18; if (still.matches) { cam.yaw += d * .82; Object.assign(frameBox, boxGoal || {}); d = 0; } if (Math.abs(d) < .1 && (!boxGoal || Math.abs(boxGoal.h - frameBox.h) < .01)) { goal = boxGoal = null; } dirty = true; }
+    if (goal) { const k = 1 - Math.exp(-gone * 11); let d = ((goal.yaw - cam.yaw + 540) % 360) - 180; cam.yaw += d * k; cam.pitch += (goal.pitch - cam.pitch) * k; if (boxGoal) for (const q in frameBox) frameBox[q] += (boxGoal[q] - frameBox[q]) * k; if (still.matches) { cam.yaw += d * (1 - k); cam.pitch = goal.pitch; Object.assign(frameBox, boxGoal || {}); d = 0; } if (Math.abs(d) < .1 && (!boxGoal || Object.keys(frameBox).every(k => Math.abs(boxGoal[k] - frameBox[k]) < .01))) { goal = boxGoal = null; } dirty = true; }
     if (!held && !still.matches) { clock += gone; pose(clock); dirty = true; }
     const k = Math.min(devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * k), h = Math.round(canvas.clientHeight * k); if (w && h && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; dirty = true; }
     if (dirty && w && h) { dirty = false; inverse = invert(render(w, h, cam, frameBox)); for (const s of shapes) s.now = null; }
@@ -451,10 +454,20 @@ const Stage = canvas => {
         const t = (f0 * h0 + f1 * h1 + f2 * h2) / det; if (t > 0 && t < close - 1e-6) { close = t; const a = I[i] * 9, b = I[i + 1] * 9, c = I[i + 2] * 9; best = s.part ? { part: s.part, x: P[a + 6] * (1 - u - v) + P[b + 6] * u + P[c + 6] * v, y: P[a + 7] * (1 - u - v) + P[b + 7] * u + P[c + 7] * v } : null; } } }
     if (best) { const S = Kit.shape(best.part); best.x = S.x0 + ((((best.x - S.x0) % S.per) + S.per) % S.per); } return best;
   }
+  // studs a pixel of the screen is, where the camera looks; and which way right and up are for it
+  const grain = () => (2 * (Math.max(frameBox.h / 2, frameBox.w / 2 / (canvas.clientWidth / canvas.clientHeight)) + Math.tan(13 * rad))) / canvas.clientHeight;
+  function shift(right, up) { const m = mul(rx(cam.pitch * rad), ry(cam.yaw * rad + Math.PI)), lim = { x: 2.6, y: 6, z: 1.6 }; ["x", "y", "z"].forEach((k, n) => { frameBox[k] = Math.min(k === "y" ? 3.4 : lim[k], Math.max(-lim[k], frameBox[k] + m[n * 4] * right + m[n * 4 + 1] * up)); }); dirty = true; }
+  // the place on the body a pixel of a picture is at, and which way it looks there
+  function spot(part, x, y) {
+    for (const s of shapes) { if (s.part !== part) continue; const { P, I } = s, V = placed(s); for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i], I[i + 1], I[i + 2]], u = k => P[k * 9 + 6], v = k => P[k * 9 + 7], d = (u(b) - u(a)) * (v(c) - v(a)) - (u(c) - u(a)) * (v(b) - v(a)); if (Math.abs(d) < 1e-6) continue; const q = ((x - u(a)) * (v(c) - v(a)) - (u(c) - u(a)) * (y - v(a))) / d, r = ((u(b) - u(a)) * (y - v(a)) - (x - u(a)) * (v(b) - v(a))) / d; if (q < -1e-6 || r < -1e-6 || q + r > 1 + 1e-6) continue; const at = (A, w, n) => A[a * w + n] * (1 - q - r) + A[b * w + n] * q + A[c * w + n] * r; return { at: [0, 1, 2].map(n => at(V, 3, n)), look: [3, 4, 5].map(n => at(P, 9, n)) }; } }
+    return null;
+  }
   const VIEWS = { front: 0, back: 180, right: 90, left: -90 }; // (the player's own right and left)
   pose(0); requestAnimationFrame(tick);
   return { set, pick, long(on) { long = on; dirty = true; }, get isLong() { return long; }, hold(on) { held = on; }, look(yaw, how) { goal = { yaw: VIEWS[yaw] ?? yaw, pitch: 4 }; if (how) boxGoal = { ...near[how] }; dirty = true; }, spin(dx, dy) { goal = boxGoal = null; cam.yaw += dx; cam.pitch = Math.min(60, Math.max(-35, cam.pitch + dy)); dirty = true; },
-    zoom(f) { boxGoal = null; const h = Math.min(12.5, Math.max(2.4, frameBox.h * f)), k = h / frameBox.h; frameBox.h = h; frameBox.w *= k; dirty = true; }, lift(dy) { boxGoal = null; frameBox.y = Math.min(3, Math.max(-5.2, frameBox.y + dy * frameBox.h)); dirty = true; }, get yaw() { return cam.yaw; },
+    zoom(f, x, y) { goal = boxGoal = null; const h = Math.min(12.5, Math.max(1.1, frameBox.h * f)), k = h / frameBox.h, was = grain(); frameBox.h = h; frameBox.w *= k; if (x !== undefined) { const q = canvas.getBoundingClientRect(), less = was - grain(); shift((x - q.left - q.width / 2) * less, -(y - q.top - q.height / 2) * less); } dirty = true; },
+    pan(dx, dy) { goal = boxGoal = null; const k = grain(); shift(-dx * k, dy * k); }, get grain() { return grain() * 117; }, // (117 pixels of a picture are a stud)
+    visit(part, x, y, w) { const s = spot(part, x, y); if (!s) return; const [nx, ny, nz] = s.look, top = ny > .75, h = Math.min(5.6, Math.max(3.4, w / 117 * 8)); goal = { yaw: top ? 0 : Math.atan2(nx, -nz) / rad, pitch: top ? 38 : 6 }; boxGoal = { h, w: h * .8, x: s.at[0], y: s.at[1], z: s.at[2] }; dirty = true; }, get yaw() { return cam.yaw; },
     // a small picture of the player in these clothes, for the cards
     photo(pictures, w, h, c = { yaw: 22, pitch: 5 }, box = { h: 5.3, w: 4.4, y: .3 }) { const kept = { ...tex }, wasLong = long, cw = canvas.width, ch = canvas.height; for (const k in tex) if (k !== "face") delete tex[k]; for (const k in pictures) set(k, pictures[k]); long = false; pose(0); canvas.width = w; canvas.height = h; render(w, h, c, box); const out = Kit.canvas(w, h); out.getContext("2d").drawImage(canvas, 0, 0); for (const k in pictures) { gl.deleteTexture(tex[k]); delete tex[k]; } Object.assign(tex, kept); long = wasLong; pose(clock); canvas.width = cw; canvas.height = ch; if (inverse) render(cw, ch, cam, frameBox); dirty = true; return out; } };
 };
@@ -516,7 +529,7 @@ Object.assign(Kit.DESIGNS, (() => {
 
     // coloured shoulders that crumble away down the sleeves
     alioth: { cut: { neck: "crew", collar: "second", cuff: "main" }, shirt(ctx, S, c, part) {
-      if (arm(part)) { const s = side(S, part); box(ctx, c.second, 0, 0, 118, 242); ctx.fillStyle = c.second; for (let y = 236; y < end(part) - 14; y += 3.4) for (let x = 0; x < S.w; x += 3.4) { const i = Math.round(x / 3.4), j = Math.round(y / 3.4), p = 1.12 - (y - 236) / (part.length === 3 ? 260 : 150) + .22 * s(x) + .35 * (noise(x / 26, y / 30, 999, 71) - .5); if (hash(i, j, 72) < p) ctx.fillRect(x + hash(i, j, 73) * 1.4 - .7, y + hash(i, j, 74) * 1.4 - .7, 3.6, 3.6); } return; }
+      if (arm(part)) { const s = side(S, part); box(ctx, c.second, 0, 0, S.w, 254); ctx.fillStyle = c.second; ctx.beginPath(); for (let y = 252; y < end(part) - 10; y += 2.9) for (let x = 0; x < S.w; x += 2.9) { const i = Math.round(x / 2.9), j = Math.round(y / 2.9), p = 1.1 - (y - 250) / (part.length === 3 ? 260 : 136) + .2 * s(x) + .4 * (noise(x / 24, y / 28, 999, 71) - .5); if (hash(i, j, 72) < p) { const r = .9 + 1.5 * hash(i, j, 75) * Math.min(1, p + .35), a = x + hash(i, j, 73) * 1.6, b = y + hash(i, j, 74) * 1.6; ctx.moveTo(a + r, b); ctx.arc(a, b, r, 0, TAU); } } ctx.fill(); return; }
       caps(ctx, c.second); both(ctx, F, () => shape(ctx, c.second, [[44, TOP - 6], [122, TOP - 6], [122, 322], [100, 296]])); both(ctx, B, () => shape(ctx, c.second, [[-1, TOP - 4], [122, TOP - 4], [122, 316], [96, 292], [-1, 290]]));
       for (const x of [F, F + S.per]) both(ctx, x, () => { ctx.fillStyle = c.second; ctx.beginPath(); ctx.moveTo(127, 596); ctx.lineTo(120, 612); ctx.lineTo(120, 736); ctx.lineTo(178, 736); ctx.lineTo(178, 744); ctx.lineTo(110, 744); ctx.lineTo(110, 612); ctx.fill(); });
     }, shorts: stripe(8) },
@@ -581,6 +594,36 @@ const BRANDS = [
 const shirtOf = design => { for (const brand of BRANDS) for (const shirt of brand.shirts) if (shirt.design === design) return { brand, shirt }; return { brand: BRANDS[0], shirt: BRANDS[0].shirts[0] }; };
 // the makers' logos (Bolley's comes from the site's own logo, build.py)
 Kit.setMark("macron", "M0 3.1L11.2 13Q13.8 15 16.4 13L27.6 3.1L13.9 36.1ZM13.8 0Q14.6 0 15.3 .6L19.2 4.2Q20 5.1 19.2 6L15.3 9.7Q13.8 10.9 12.3 9.7L8.4 6Q7.6 5.1 8.4 4.2L12.3 .6Q13 0 13.8 0Z", [0, 0, 27.6, 36.1]);
+// Snapping while a logo is dragged (2026-12-28, the user: "add snapping when dragging around, with the options to turn it off, snap to another
+// logo/text and to the jersey"). Only the sums, in the picture's pixels:
+//   Snap.to(me, others, lines, reach, per) -> { x, y, guides }
+// me and others = { x, y, hx, hy }: the middle and half the size. lines = [{ x or y, side }]: a line of the jersey for the middle (side 0), or for
+// the left / top edge (-1) or the right / bottom edge (1). reach: how near is near enough. per: once round the body.
+//   guides = [{ axis: "x" | "y", at, from, until }]: the lines to show, x = one that goes up and down
+const Snap = (() => {
+  const GAP = 8; // between two logos, one under the other or side by side
+  // where things are on the jersey. The printed names and numbers and the maker's logo count as the jersey's
+  const PRINTS = { torso: [{ x: 120.5, y: 450, hx: 38, hy: 42 }, { x: 470.5, y: 343, hx: 88, hy: 15 }, { x: 470.5, y: 441, hx: 62, hy: 70 }], rl: [{ x: 140.5, y: 341.5, hx: 23, hy: 20.5 }] };
+  const LINES = { torso: [...[120.3, 295.4, 470.8, 646].map(x => ({ x, side: 0 })), { x: 13, side: -1 }, { x: 227.6, side: 1 }, { x: 364, side: -1 }, { x: 577.6, side: 1 }, { y: 722, side: 1 }] };
+  const limb = (middle, low) => [...[58.4, 168.5, 278.6, 388.6].map(x => ({ x, side: 0 })), { y: middle, side: 0 }, { y: low, side: 1 }]; LINES.ra = LINES.la = limb(318, 382); LINES.rl = LINES.ll = limb(306, 364);
+  const TWIN = { ra: "la", la: "ra", rl: "ll", ll: "rl" };
+  // the same spot on the other half: the other side of the chest or the back, the other sleeve or leg
+  const mirror = (part, o) => (part === "torso" ? { ...o, x: (o.x > 295 && o.x < 646 ? 941.6 : 240.6) - o.x } : { ...o, x: 337 - o.x });
+
+  function to(me, others, lines, reach, per) {
+    const best = {}, offer = (axis, at, line, o, cost) => { const d = Math.abs(at - me[axis]); if (d <= reach && (!best[axis] || d + cost < best[axis].d)) best[axis] = { d: d + cost, at, line, o }; };
+    for (const q of others) { const o = { ...q, x: q.x + Math.round((me.x - q.x) / per) * per };
+      for (const [axis, half, across, wide] of [["x", "hx", "y", "hy"], ["y", "hy", "x", "hx"]]) {
+        offer(axis, o[axis], o[axis], o, 0); offer(axis, o[axis] - o[half] + me[half], o[axis] - o[half], o, reach * .3); offer(axis, o[axis] + o[half] - me[half], o[axis] + o[half], o, reach * .3); // middle on middle, edge on edge
+        if (Math.abs(me[across] - o[across]) < me[wide] + o[wide]) for (const m of [-1, 1]) offer(axis, o[axis] + m * (o[half] + GAP + me[half]), o[axis] + m * (o[half] + GAP / 2), o, reach * .15); // next to it, with a little air
+      } }
+    for (const l of lines) { const axis = l.x !== undefined ? "x" : "y", half = axis === "x" ? "hx" : "hy", at = axis === "x" ? l.x + Math.round((me.x - l.x) / per) * per : l.y; offer(axis, at - l.side * me[half], at, null, l.side ? reach * .3 : 0); }
+    const x = best.x ? best.x.at : me.x, y = best.y ? best.y.at : me.y, guides = [];
+    for (const [axis, across, half, mid] of [["x", "y", "hy", y], ["y", "x", "hx", x]]) { const b = best[axis]; if (!b) continue; const a = [mid - me[half], mid + me[half]]; if (b.o) a.push(b.o[across] - b.o[half], b.o[across] + b.o[half]); else a.push(mid - 400, mid + 400); guides.push({ axis, at: b.line, from: Math.min(...a) - 6, until: Math.max(...a) + 6 }); }
+    return { x, y, guides };
+  }
+  return { to, mirror, TWIN, PRINTS, LINES, GAP };
+})();
 // The jersey maker's page (2026-12-28, the user: "Manager goes to the site -> jersey maker -> choose between premade or a custom one -> kit
 // chosen (premade) -> send to staff -> review and approve / if manager chooses custom shirt they will have to fill out a form, when the staff
 // views it they will communicate with the manager via discord"). The steps are in the address: #premade, #premade/macron, #make, #custom,
@@ -592,7 +635,7 @@ const SETS = [["#16275a", "#4d79d6", "#ffffff", "#0d1533"], ["#b01226", "#5c0713
 const NAMES = { main: "Shirt", second: "Second colour", trim: "Collar and details", shorts: "Shorts", ink: "Names and numbers" };
 const SPOTS = { "Chest, left": { part: "torso", x: 172, y: 367, w: 50, h: 50 }, "Under the number": { part: "torso", x: 120, y: 590, w: 156, h: 90 }, "Back": { part: "torso", x: 471, y: 585, w: 176, h: 100 }, "Right sleeve": { part: "ra", x: 58, y: 338, w: 70, h: 80 }, "Left sleeve": { part: "la", x: 279, y: 338, w: 70, h: 80 }, "Shorts, left": { part: "ll", x: 168, y: 326, w: 60, h: 56 }, "Shorts, right side": { part: "rl", x: 58, y: 316, w: 62, h: 70 } };
 const WHERE = { torso: x => (x < 237 ? "front" : x < 354 ? "left" : x < 587 ? "back" : "right"), ra: () => "right", la: () => "left", rl: x => (x > 110 && x < 226 ? "front" : "right"), ll: x => (x > 110 && x < 226 ? "front" : "left") };
-const MOST_ITEMS = 14, MOST_PICS = 6, PIC_BYTES = 420e3;
+const MOST_ITEMS = 40, MOST_PICS = 20, MOST_IDEAS = 10, PIC_BYTES = 420e3, ALL_BYTES = 5.6e6; // (ALL_BYTES: every picture of a request together, as text)
 
 const palette = list => Object.fromEntries(CLOTHES.map((k, i) => [k, list[i]])), marksOf = ({ brand, shirt }) => shirt.marks.map(([part, x, y, w]) => ({ mark: brand.id, part, x, y, w, turn: 0 }));
 const fresh = () => ({ design: "contour", colors: palette(shirtOf("contour").shirt.colors), ink: null, own: false, libero: { on: true, colors: null, ink: null }, items: [] });
@@ -613,9 +656,11 @@ let due = new Set(), waiting = false;
 function redraw(parts = ALL) { for (const p of parts) due.add(p); if (!waiting) { waiting = true; requestAnimationFrame(flush); } }
 function flush() {
   waiting = false; if (!stage) return; const look = shown();
-  for (const part of due) { const c = finished ? finished.show(part, libero) : Kit.paint(part, look), x = c.getContext("2d"); Kit.words(x, part, who, finished ? finished.ink(libero) : look.colors.ink); if (chosen >= 0 && look.pics === pics && part.slice(0, 2) === kit.items[chosen].part.slice(0, 2)) frame(x, kit.items[chosen]); stage.set(part, c); }
+  for (const part of due) { const c = finished ? finished.show(part, libero) : Kit.paint(part, look), x = c.getContext("2d"); Kit.words(x, part, who, finished ? finished.ink(libero) : look.colors.ink); if (chosen >= 0 && look.pics === pics && part.slice(0, 2) === kit.items[chosen].part.slice(0, 2)) frame(x, kit.items[chosen]); if (guides && part.slice(0, 2) === guides.part.slice(0, 2)) rules(x); stage.set(part, c); }
   due.clear();
 }
+let guides = null; // { part, list }: what the logo in the hand has snapped to
+function rules(x) { const S = Kit.shape(guides.part); for (const g of guides.list) for (const r of g.axis === "x" ? [-S.per, 0, S.per] : [0]) { x.beginPath(); if (g.axis === "x") { x.moveTo(g.at + r, g.from); x.lineTo(g.at + r, g.until); } else { x.moveTo(g.from, g.at); x.lineTo(g.until, g.at); } x.lineWidth = 3.4; x.strokeStyle = "rgba(255,255,255,.75)"; x.stroke(); x.lineWidth = 1.7; x.strokeStyle = "#ff2e93"; x.stroke(); } }
 const partsOf = item => ALL.filter(p => p.slice(0, 2) === item.part.slice(0, 2));
 const KNOB = 6.5, tall = i => i.w * Kit.ratio(i, pics);
 function frame(x, i) { // round the chosen one: a dashed box, a square to make it bigger, a dot to turn it
@@ -626,7 +671,9 @@ function frame(x, i) { // round the chosen one: a dashed box, a square to make i
 // ---- keeping it: undo, and a copy in this browser
 const copy = () => JSON.stringify(kit); let before = copy(), keepTimer = 0;
 function changed(redo = ALL) { const now = copy(); if (now !== before) { undo.push(before); if (undo.length > 60) undo.shift(); before = now; } $("#undo").disabled = !undo.length; redraw(redo); lists(); clearTimeout(keepTimer); keepTimer = setTimeout(keep, 500); }
-function keep() { if (opened || desk.on || step !== "make") return; try { localStorage.setItem("bolley-kit", JSON.stringify({ kit, team, pics: pics.map(p => [p.data, p.name]) })); } catch {} } // (full or not allowed: then it isn't kept)
+const box = (mode, act) => new Promise((ok, no) => { const o = indexedDB.open("bolley-jerseys", 1); o.onupgradeneeded = () => o.result.createObjectStore("kept"); o.onerror = () => no(o.error); o.onsuccess = () => { const db = o.result, t = db.transaction("kept", mode), r = act(t.objectStore("kept")); t.oncomplete = () => { ok(r.result); db.close(); }; t.onerror = t.onabort = () => { no(t.error); db.close(); }; }; });
+async function keep() { if (opened || desk.on || step !== "make") return; try { await box("readwrite", s => s.put({ kit: JSON.parse(copy()), team, pics: pics.map(p => [p.data, p.name]) }, "draft")); localStorage.removeItem("bolley-kit"); } catch {} } // (full or not allowed: then it isn't kept)
+const kept = async () => { try { const d = await box("readonly", s => s.get("draft")); if (d) return d; } catch {} try { return JSON.parse(localStorage.getItem("bolley-kit") || "null"); } catch { return null; } }; // (the second is where it was at first)
 function goBack() { if (!undo.length) return; kit = JSON.parse(before = undo.pop()); chosen = Math.min(chosen, kit.items.length - 1); $("#undo").disabled = !undo.length; redraw(); lists(); }
 
 // ---- pictures people add
@@ -654,7 +701,7 @@ async function toPic(src, whole = false) { // -> { image, data (what's sent), ra
   let size = Math.min(1, 640 / Math.max(i.naturalWidth, i.naturalHeight));
   for (let n = 0; n < 6; n++, size *= .8) {
     const c = onto(i, Math.max(1, Math.round(i.naturalWidth * size)), Math.max(1, Math.round(i.naturalHeight * size))), plain = solid(c), out = trimmed(plain && !whole ? cut(c, plain) : c); if (!out) throw new Error("That picture is empty.");
-    const data = out.toDataURL("image/png"); if (data.length * .75 < PIC_BYTES) return { image: out, data, raw: src, whole, plain: !!plain };
+    const data = out.toDataURL("image/png"); if (data.length * .75 < PIC_BYTES) return { image: out, data, raw: plain ? src : null, whole, plain: !!plain };
   }
   throw new Error("That picture is too big. Try a simpler logo.");
 }
@@ -662,22 +709,32 @@ const readFile = f => new Promise((ok, no) => { const r = new FileReader(); r.on
 const freeSpot = () => Object.entries(SPOTS).find(([, s]) => !kit.items.some(i => i.part === s.part && Math.abs(i.x - s.x) < 45 && Math.abs(i.y - s.y) < 45))?.[0] || "Under the number";
 const fit = (item, s) => { const r = Kit.ratio(item, pics); return { ...item, part: s.part, x: s.x, y: s.y, w: Math.round(Math.min(s.w, s.h / r) * 10) / 10 }; };
 function put(item, spot = freeSpot()) {
-  if (kit.items.length >= MOST_ITEMS) return say(`A kit can have ${MOST_ITEMS} logos.`, true);
+  if (kit.items.length >= MOST_ITEMS) return say(`A jersey can have ${MOST_ITEMS} logos.`, true);
   kit.items.push({ turn: 0, ...fit(item, SPOTS[spot]) }); pickItem(kit.items.length - 1, true); changed();
 }
 async function addFiles(files) {
   for (const f of files) try {
     if (!/^image\/(png|jpeg|webp)$/.test(f.type)) throw new Error(`${f.name}: use a PNG, JPG or WebP picture.`); if (f.size > 12e6) throw new Error(`${f.name} is bigger than 12 MB.`);
     const p = await toPic(await readFile(f)); p.name = f.name.replace(/\.\w+$/, "").slice(0, 24);
-    let n = pics.findIndex((q, k) => q.data === p.data || !kit.items.some(i => i.pic === k) && !undo.some(u => u.includes(`"pic":${k},`))); if (n < 0) { if (pics.length >= MOST_PICS) throw new Error(`A kit can have ${MOST_PICS} different pictures.`); n = pics.length; } pics[n] = p; put({ pic: n });
+    let n = pics.findIndex((q, k) => q.data === p.data || !kit.items.some(i => i.pic === k) && !undo.some(u => u.includes(`"pic":${k},`))); if (n < 0) { if (pics.length >= MOST_PICS) throw new Error(`A jersey can have ${MOST_PICS} different pictures.`); n = pics.length; } pics[n] = p; put({ pic: n });
   } catch (e) { say(e.message, true); }
 }
 
 // ---- the chosen logo
 function pickItem(n, turnTo) { const old = chosen; chosen = n; if (old >= 0 && kit.items[old]) redraw(partsOf(kit.items[old])); if (n >= 0) { redraw(partsOf(kit.items[n])); if (turnTo) showItem(kit.items[n]); } lists(); }
-const showItem = i => stage?.look(WHERE[i.part.slice(0, 2) === "to" ? "torso" : i.part](i.x), i.part === "torso" ? "torso" : i.part[1] === "a" ? "arm" : "leg");
+const showItem = i => stage?.visit(i.part, i.x, i.y, i.w);
 function removeItem(n) { const parts = partsOf(kit.items[n]); kit.items.splice(n, 1); chosen = -1; changed(parts); }
 function change(values, parts) { const i = kit.items[chosen]; if (!i) return; const was = partsOf(i); Object.assign(i, values); changed(parts || [...new Set([...was, ...partsOf(i)])]); }
+
+// ---- snapping: to the jersey (its middle and edges, the numbers, the maker's logo) and to the other logos, or not at all
+const snapping = { jersey: true, logos: true }; try { Object.assign(snapping, JSON.parse(localStorage.getItem("bolley-snap") || "{}")); } catch {}
+const boxOf = i => { const a = (i.turn || 0) * Math.PI / 180, w = i.w, h = tall(i), c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); return { x: i.x, y: i.y, hx: (w * c + h * s) / 2, hy: (w * s + h * c) / 2 }; };
+function snapItem(i, off) {
+  guides = null; if (off || (!snapping.jersey && !snapping.logos)) return; const S = Kit.shape(i.part), part = i.part, others = [], twin = Snap.TWIN[part], halves = o => [o, Snap.mirror(part, o)];
+  if (snapping.logos) for (const o of kit.items) if (o !== i) { if (o.part === part) others.push(...(part === "torso" ? halves(boxOf(o)) : [boxOf(o)])); else if (o.part === twin) others.push(Snap.mirror(part, boxOf(o))); }
+  if (snapping.jersey) { for (const m of marksOf(shirtOf(kit.design))) if (m.part === part) others.push(...(part === "torso" ? halves(boxOf(m)) : [boxOf(m)])); others.push(...(Snap.PRINTS[part] || [])); }
+  const s = Snap.to(boxOf(i), others, snapping.jersey ? Snap.LINES[part] : [], Math.min(12, Math.max(1.6, stage.grain * 8)), S.per); i.x = Math.round((S.x0 + ((s.x - S.x0) % S.per + S.per) % S.per) * 10) / 10; i.y = Math.round(s.y * 10) / 10; if (s.guides.length) guides = { part, list: s.guides };
+}
 
 // ---- hands on the player
 function hands(canvas) {
@@ -685,8 +742,9 @@ function hands(canvas) {
   const local = (i, p) => { const S = Kit.shape(i.part); let dx = p.x - i.x; dx -= Math.round(dx / S.per) * S.per; const dy = p.y - i.y, a = -i.turn * Math.PI / 180; return [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a), dx, dy]; };
   const over = p => { for (let n = kit.items.length - 1; n >= 0; n--) { const i = kit.items[n]; if (i.part !== p.part) continue; const [a, b] = local(i, p); if (Math.abs(a) < Math.max(i.w / 2, 9) + 3 && Math.abs(b) < Math.max(tall(i) / 2, 9) + 3) return n; } return -1; };
   const knob = p => { const i = kit.items[chosen]; if (!i || i.part !== p.part) return null; const [a, b] = local(i, p), w = i.w / 2 + 5, h = tall(i) / 2 + 5; return Math.hypot(a - w, b - h) < 15 ? "size" : Math.hypot(a, b + h + 15) < 14 ? "turn" : null; };
+  canvas.addEventListener("mousedown", e => { if (e.button === 1) e.preventDefault(); }); // (the middle button is for the camera, not for the browser's own scrolling)
   canvas.addEventListener("pointerdown", e => {
-    canvas.setPointerCapture(e.pointerId); down.set(e.pointerId, [e.clientX, e.clientY]); if (down.size > 1) { grab = { kind: "pinch" }; pinch = 0; return; }
+    if (e.button > 1) return; canvas.setPointerCapture(e.pointerId); down.set(e.pointerId, [e.clientX, e.clientY]); if (e.button === 1) { grab = { kind: "pan" }; canvas.classList.add("holding"); return; } if (down.size > 1) { grab = { kind: "pinch" }; pinch = 0; return; }
     const p = busy() ? null : stage.pick(e.clientX, e.clientY), k = p && knob(p), n = p && !k ? over(p) : -1;
     if (k) { const i = kit.items[chosen], [a, b] = local(i, p); grab = { kind: k, w: i.w, from: Math.hypot(a, b) }; } else if (n >= 0) { if (n !== chosen) pickItem(n); const [, , dx, dy] = local(kit.items[n], p); grab = { kind: "move", dx, dy }; } else grab = { kind: "spin", still: true };
     canvas.classList.toggle("holding", true); stage.hold(grab.kind !== "spin");
@@ -694,16 +752,17 @@ function hands(canvas) {
   canvas.addEventListener("pointermove", e => {
     if (!down.has(e.pointerId)) { if (e.pointerType === "mouse" && !busy()) { const p = stage.pick(e.clientX, e.clientY), k = p && knob(p); canvas.style.cursor = k === "size" ? "nwse-resize" : k || (p && over(p) >= 0) ? "move" : "grab"; } return; }
     const [x, y] = down.get(e.pointerId); down.set(e.pointerId, [e.clientX, e.clientY]);
-    if (grab?.kind === "pinch") { const q = [...down.values()]; if (q.length > 1) { const d = Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]); if (pinch) stage.zoom(pinch / d); pinch = d; stage.lift((e.clientY - y) / canvas.clientHeight / 2); } return; }
-    if (grab?.kind === "spin") { if (Math.hypot(e.clientX - x, e.clientY - y) > 1) grab.still = false; if (e.shiftKey) stage.lift((e.clientY - y) / canvas.clientHeight); else stage.spin((e.clientX - x) * .45, (e.clientY - y) * .3); return; }
+    if (grab?.kind === "pinch") { const q = [...down.values()]; if (q.length > 1) { const d = Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]); if (pinch) stage.zoom(pinch / d, (q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2); pinch = d; stage.pan((e.clientX - x) / 2, (e.clientY - y) / 2); } return; }
+    if (grab?.kind === "pan") { stage.pan(e.clientX - x, e.clientY - y); return; }
+    if (grab?.kind === "spin") { if (Math.hypot(e.clientX - x, e.clientY - y) > 1) grab.still = false; if (e.shiftKey) stage.pan(e.clientX - x, e.clientY - y); else stage.spin((e.clientX - x) * .45, (e.clientY - y) * .3); return; }
     const p = stage.pick(e.clientX, e.clientY), i = kit.items[chosen]; if (!p || !i) return; const was = partsOf(i);
-    if (grab.kind === "move") { if (p.part !== i.part && Kit.shape(p.part) !== Kit.shape(i.part)) i.w = Math.min(i.w, 150); i.part = p.part; const S = Kit.shape(i.part), x0 = p.x - grab.dx; i.x = Math.round((S.x0 + ((x0 - S.x0) % S.per + S.per) % S.per) * 10) / 10; i.y = Math.round(Math.min(Kit.ends(i.part) - 4, Math.max(S.cap[1] + 6, p.y - grab.dy)) * 10) / 10; }
-    else if (p.part === i.part) { const [a, b, dx, dy] = local(i, p); if (grab.kind === "size") i.w = Math.round(Math.min(i.part === "torso" ? 420 : 260, Math.max(8, grab.w * Math.hypot(a, b) / Math.max(4, grab.from))) * 10) / 10; else { let t = Math.atan2(dy, dx) * 180 / Math.PI + 90; const s = Math.round(t / 90) * 90; if (Math.abs(t - s) < 5) t = s; i.turn = Math.round(((t + 540) % 360) - 180); } }
+    if (grab.kind === "move") { if (p.part !== i.part && Kit.shape(p.part) !== Kit.shape(i.part)) i.w = Math.min(i.w, 150); i.part = p.part; const S = Kit.shape(i.part), x0 = p.x - grab.dx; i.x = Math.round((S.x0 + ((x0 - S.x0) % S.per + S.per) % S.per) * 10) / 10; i.y = Math.round(Math.min(Kit.ends(i.part) - 4, Math.max(S.cap[1] + 6, p.y - grab.dy)) * 10) / 10; snapItem(i, e.altKey); }
+    else if (p.part === i.part) { const [a, b, dx, dy] = local(i, p); if (grab.kind === "size") i.w = Math.round(Math.min(i.part === "torso" ? 420 : 260, Math.max(8, grab.w * Math.hypot(a, b) / Math.max(4, grab.from))) * 10) / 10; else { let t = Math.atan2(dy, dx) * 180 / Math.PI + 90; const s = Math.round(t / 90) * 90; if (Math.abs(t - s) < 5 && (snapping.jersey || snapping.logos) && !e.altKey) t = s; i.turn = Math.round(((t + 540) % 360) - 180); } }
     redraw([...new Set([...was, ...partsOf(i)])]); sliders();
   });
-  const up = e => { if (!down.delete(e.pointerId)) return; if (grab?.kind === "spin" && grab.still && chosen >= 0) pickItem(-1); else if (["move", "size", "turn"].includes(grab?.kind)) changed([]); if (!down.size) { grab = null; canvas.classList.remove("holding"); stage.hold(false); } };
+  const up = e => { if (!down.delete(e.pointerId)) return; if (guides) { const p = guides.part; guides = null; redraw(ALL.filter(q => q.slice(0, 2) === p.slice(0, 2))); } if (grab?.kind === "spin" && grab.still && chosen >= 0) pickItem(-1); else if (["move", "size", "turn"].includes(grab?.kind)) changed([]); if (!down.size) { grab = null; canvas.classList.remove("holding"); stage.hold(false); } };
   canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
-  canvas.addEventListener("wheel", e => { e.preventDefault(); stage.zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .0022)); }, { passive: false });
+  canvas.addEventListener("wheel", e => { e.preventDefault(); stage.zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .0022), e.clientX, e.clientY); }, { passive: false });
   canvas.addEventListener("keydown", e => {
     const i = kit.items[chosen], s = e.shiftKey ? 12 : 3, k = e.key; if (!i || busy()) { const d = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -6], ArrowDown: [0, 6] }[k]; if (d) { stage.spin(...d); e.preventDefault(); } return; }
     const v = { ArrowLeft: { x: i.x - s }, ArrowRight: { x: i.x + s }, ArrowUp: { y: i.y - s }, ArrowDown: { y: i.y + s }, "+": { w: Math.min(420, i.w * 1.06) }, "-": { w: Math.max(8, i.w / 1.06) }, "[": { turn: i.turn - 3 }, "]": { turn: i.turn + 3 } }[k];
@@ -738,10 +797,10 @@ function lists() {
   $("#colours").replaceChildren(...["main", "second", "trim", "shorts", "ink"].map(k => { const i = el("input", { type: "color", value: c[k] }); i.oninput = () => { liveColour(k, i.value); }; i.onchange = () => setColour(k, i.value); return el("label", { className: "colour" }, i, el("span", {}, NAMES[k])); }));
   $("#palettes").hidden = libero; $("#auto").hidden = !libero || !kit.libero.colors && !kit.libero.ink;
   // logos
-  $("#items").replaceChildren(...kit.items.map((i, n) => { const t = el("canvas", { width: 72, height: 48 }), x = t.getContext("2d"), r = Kit.ratio(i, pics), w = Math.min(64, 40 / r); x.fillStyle = i.text !== undefined || i.flat ? (Kit.light(i.color || c.ink) > .4 ? "#2a3166" : "#e9edf9") : "#8089ab"; x.fillRect(0, 0, 72, 48); drawSmall(x, i, w, c.ink);
+  const list = $("#items"), was = list.scrollTop; list.replaceChildren(...kit.items.map((i, n) => { const t = el("canvas", { width: 72, height: 48 }), x = t.getContext("2d"), r = Kit.ratio(i, pics), w = Math.min(64, 40 / r); x.fillStyle = i.text !== undefined || i.flat ? (Kit.light(i.color || c.ink) > .4 ? "#2a3166" : "#e9edf9") : "#8089ab"; x.fillRect(0, 0, 72, 48); drawSmall(x, i, w, c.ink);
     const b = el("button", { type: "button", className: "item" }, t, el("span", {}, i.text !== undefined ? `“${i.text}”` : pics[i.pic]?.name || "Logo", el("small", {}, placeName(i)))); b.setAttribute("aria-pressed", n === chosen); b.onclick = () => pickItem(n === chosen ? -1 : n, true);
     const d = el("button", { type: "button", className: "x", title: "Remove", ariaLabel: "Remove this logo" }, "×"); d.onclick = () => removeItem(n); return el("li", {}, b, d); }));
-  $("#maker").textContent = `The ${brand.name} logo belongs to the shirt and always stays on it.`; sliders();
+  list.scrollTop = was; const row = $(".item[aria-pressed=true]", list)?.parentElement; if (row) { const a = row.offsetTop - list.offsetTop; if (a < list.scrollTop) list.scrollTop = a; else if (a + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = a + row.offsetHeight - list.clientHeight; } $("#count").textContent = kit.items.length ? `${kit.items.length} of ${MOST_ITEMS}` : ""; $("#maker").textContent = `The ${brand.name} logo belongs to the shirt and always stays on it.`; sliders();
   // what's not right yet
   const notes = []; for (const [side, name] of kit.libero.on ? [[false, "shirt"], [true, "libero shirt"]] : [[false, "shirt"]]) { const q = colours(side); if (Kit.contrast(q.ink, q.main) < 2.2) notes.push(`Names and numbers are hard to read on the ${name}. Pick a lighter or darker colour for one of them.`); else if (Kit.contrast(q.ink, q.shorts) < 1.8) notes.push(`The number on the shorts can't be seen on the ${side ? "libero's" : "team's"} shorts. Names and numbers have one colour everywhere.`); }
   kit.items.forEach(i => { const w = Kit.clash(i, pics); if (w) notes.push(`${i.text !== undefined ? `“${i.text}”` : pics[i.pic]?.name ? `“${pics[i.pic].name}”` : "A logo"} is where the game prints ${w}. Move it a little.`); const h = tall(i) / 2; if (marksOf({ brand, shirt }).some(m => m.part === i.part && Math.abs(m.x - i.x) < (m.w + i.w) / 2 - 2 && Math.abs(m.y - i.y) < m.w * .65 + h - 2)) notes.push(`${i.text !== undefined ? `“${i.text}”` : "A logo"} is under the ${brand.name} logo, which always stays on the shirt. Move it a little.`); });
@@ -767,11 +826,13 @@ function wire() {
   $("#whole").onchange = async e => { const i = kit.items[chosen], p = pics[i.pic]; try { pics[i.pic] = { ...(await toPic(p.raw, !e.target.checked)), name: p.name }; changed(); } catch (x) { say(x.message, true); } };
   $("#spots").replaceChildren(...Object.keys(SPOTS).map(n => { const b = el("button", { type: "button" }, n); b.onclick = () => { Object.assign(kit.items[chosen], fit(kit.items[chosen], SPOTS[n]), { turn: 0 }); changed(); showItem(kit.items[chosen]); }; return b; }));
   $("#undo").onclick = goBack; addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); goBack(); } });
-  $("#startOver").onclick = () => { if (!confirm("Start again with an empty kit? Your logos go too.")) return; kit = fresh(); pics = []; undo = []; before = copy(); chosen = -1; opened = null; try { localStorage.removeItem("bolley-kit"); } catch {} location.hash = "premade"; };
+  $("#startOver").onclick = () => { if (!confirm("Start again with an empty jersey? Your logos go too.")) return; kit = fresh(); pics = []; undo = []; before = copy(); chosen = -1; opened = null; try { localStorage.removeItem("bolley-kit"); } catch {} box("readwrite", s => s.delete("draft")).catch(() => {}); location.hash = "premade"; };
   $("#custom").onsubmit = sendCustom; $$("#cColours input").forEach(i => { i.oninput = () => redraw(); }); $("#ideaAdd").onclick = () => $("#ideaFile").click(); $("#ideaFile").onchange = async e => { const f = [...e.target.files]; e.target.value = ""; await addIdeas(f); }; $("#byCode").onsubmit = e => { e.preventDefault(); location.hash = "request/" + $("#code").value.trim().toUpperCase(); };
   $$("#side button").forEach(b => { b.onclick = () => { libero = b.dataset.side === "libero"; $$("#side button").forEach(q => q.setAttribute("aria-pressed", q === b)); redraw(); lists(); }; });
   $$("#sleeves button").forEach(b => { b.onclick = () => { stage?.long(b.dataset.long === "1"); $$("#sleeves button").forEach(q => q.setAttribute("aria-pressed", q === b)); }; });
-  $$("#views button").forEach(b => { b.onclick = () => stage?.look(b.dataset.view, "whole"); });
+  $$("#views button").forEach(b => { b.onclick = () => stage?.look(b.dataset.view || "front", "whole"); });
+  $$("#snap button").forEach(b => { const k = b.dataset.snap; b.setAttribute("aria-pressed", snapping[k]); b.onclick = () => { snapping[k] = !snapping[k]; b.setAttribute("aria-pressed", snapping[k]); try { localStorage.setItem("bolley-snap", JSON.stringify(snapping)); } catch {} say(snapping.jersey || snapping.logos ? "Logos snap to " + [snapping.jersey && "the jersey", snapping.logos && "other logos"].filter(Boolean).join(" and ") + "." : "Snapping is off."); }; });
+  addEventListener("keydown", e => { if (e.key.toLowerCase() === "r" && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) stage?.look("front", "whole"); });
   $("#liberoOn").onchange = e => { kit.libero.on = e.target.checked; changed([]); };
   $("#nextPlayer").onclick = () => { const own = people.filter(p => p.team === teams.find(t => t.name === team)?.short); if (!own.length) return; const at = own.findIndex(p => p.user === who.name), p = own[(at + 1) % own.length]; who = { name: p.user, n: p.n ?? "" }; redraw(["torso", "rl"]); };
   $("#team").onchange = e => { pickTeam(e.target.value); keep(); }; $("#send").onsubmit = send;
@@ -785,7 +846,9 @@ function pickTeam(name) {
 // ---- sending it, and what became of it
 const API = window.KITS_API || (async (path, options = {}) => { const r = await fetch("/api/" + path, { ...options, headers: { ...options.headers, ...(desk.key && { "X-Kits-Key": desk.key }) } }); let d = null; try { d = await r.json(); } catch {} if (!r.ok) throw Object.assign(new Error(d?.error || "The site didn't answer. Try again in a minute."), { status: r.status }); return d; });
 const recipe = () => ({ v: 1, design: kit.design, colors: colours(false), libero: kit.libero.on ? colours(true) : null, items: kit.items.map(({ part, x, y, w, turn, flat, color, pic, text }) => ({ part, x, y, w, turn: turn || 0, ...(flat && { flat: true }), ...(color && { color }), ...(text !== undefined ? { text } : { pic }) })) });
-function slim() { const used = [...new Set(kit.items.filter(i => i.pic !== undefined).map(i => i.pic))], r = recipe(); for (const i of r.items) if (i.pic !== undefined) i.pic = used.indexOf(i.pic); return { recipe: r, pics: used.map(n => ({ name: pics[n].name || "", data: pics[n].data })) }; }
+function slim() { const used = [...new Set(kit.items.filter(i => i.pic !== undefined).map(i => i.pic))], r = recipe(); for (const i of r.items) if (i.pic !== undefined) i.pic = used.indexOf(i.pic); const out = used.map(n => ({ name: pics[n].name || "", data: pics[n].data, image: pics[n].image }));
+  for (let t = 0; t < 40 && out.reduce((s, p) => s + p.data.length, 0) > ALL_BYTES; t++) { const p = out.reduce((a, b) => (b.data.length > a.data.length ? b : a)); p.image = onto(p.image, Math.max(1, Math.round(p.image.width * .85)), Math.max(1, Math.round(p.image.height * .85))); p.data = p.image.toDataURL("image/png"); } // (very many big ones: the biggest get a little smaller until they all fit)
+  return { recipe: r, pics: out.map(({ name, data }) => ({ name, data })) }; }
 const waitFor = async (b, text, fn) => { const was = b.textContent; b.disabled = true; b.textContent = text; try { await fn(); } catch (x) { say(x.message, true); } b.disabled = false; b.textContent = was; };
 const ask = async body => { const d = await API("kits", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); try { localStorage.setItem("bolley-kit-code", d.code); } catch {} location.hash = "request/" + d.code; };
 function send(e) {
@@ -795,7 +858,7 @@ function send(e) {
 let ideas = []; // a custom jersey's pictures: logos, sponsors, examples
 async function addIdeas(files) {
   for (const f of files) try {
-    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) throw new Error(`${f.name}: use a PNG, JPG or WebP picture.`); if (ideas.length >= MOST_PICS) throw new Error(`You can send ${MOST_PICS} pictures.`);
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) throw new Error(`${f.name}: use a PNG, JPG or WebP picture.`); if (ideas.length >= MOST_IDEAS) throw new Error(`You can send ${MOST_IDEAS} pictures.`);
     const i = await load(await readFile(f)); let size = Math.min(1, 1200 / Math.max(i.naturalWidth, i.naturalHeight)), data = ""; for (let n = 0; n < 8; n++, size *= .8) { const c = onto(i, Math.max(1, Math.round(i.naturalWidth * size)), Math.max(1, Math.round(i.naturalHeight * size))); data = c.toDataURL("image/png"); if (data.length * .75 > PIC_BYTES && !clearIn(c)) data = c.toDataURL("image/jpeg", .86); if (data.length * .75 < PIC_BYTES) break; }
     if (data.length * .75 >= PIC_BYTES) throw new Error(`${f.name} is too big.`); ideas.push({ name: f.name.replace(/\.\w+$/, "").slice(0, 24), data });
   } catch (e) { say(e.message, true); }
@@ -830,7 +893,7 @@ async function route() {
   show(); stage?.look("front", "whole"); scrollTo(0, 0);
 }
 async function draft() { // what was being made in this browser
-  try { const d = JSON.parse(localStorage.getItem("bolley-kit") || "null"); if (d?.kit?.items) { pics = await Promise.all(d.pics.map(async ([s, name]) => ({ ...(await toPic(s, true)), data: s, name }))); kit = d.kit; kit.items = kit.items.filter(i => !i.mark); team = d.team || ""; hasDraft = true; before = copy(); return; } } catch {}
+  try { const d = await kept(); if (d?.kit?.items) { pics = await Promise.all(d.pics.map(async ([s, name]) => ({ ...(await toPic(s, true)), data: s, name }))); kit = d.kit; kit.items = kit.items.filter(i => !i.mark); team = d.team || ""; hasDraft = true; before = copy(); return; } } catch {}
   kit = fresh(); pics = []; before = copy(); hasDraft = false;
 }
 
