@@ -15,9 +15,9 @@
 // the desk does it by hand: download, upload, paste the ids. The sheet's Kit cell goes first: dress() only fills empty ones.
 const PARTS = ["torso", "ra", "la", "rl", "ll", "ral", "lal"], NAMES = { torso: "torso", ra: "right arm", la: "left arm", rl: "right leg", ll: "left leg", ral: "long right arm", lal: "long left arm" };
 const DESIGN = /^[a-z][a-z0-9-]{1,23}$/, HEX = /^#[0-9a-f]{6}$/, CODE = /^[A-Z0-9]{8}$/, LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // (no I, O, 0, 1: they get mixed up)
-const MOST_PICS = 6, PIC = 460e3, MOST_ITEMS = 14, PICTURE = 4e6; // bytes
+const MOST_PICS = 20, PIC = 460e3, MOST_ITEMS = 40, PICTURE = 4e6, ROOM = 300e6; // bytes; ROOM: all the logos of all requests together
 const A_DAY = 6, WAITING = 150, DAY = 86400e3, OLD = 60 * DAY; // requests from one address a day, open ones in all, how long one nobody answers stays
-export const MOST_BODY = 4.4e6;
+export const MOST_BODY = 6.4e6;
 const ASSETS = "https://apis.roblox.com/assets/v1/";
 
 class Refused extends Error { constructor(text, status = 400) { super(text); this.status = status; } }
@@ -100,7 +100,7 @@ export class Wardrobe {
 		const custom = d.kind === "custom", team = words(d.team, 40), who = words(d.who, 21).replace(/^@/, ""), discord = words(d.discord, 40).replace(/^@/, ""), note = words(d.note, 200); if (team.length < 2) throw new Refused("Pick your team first."); if (!/^\w{3,20}$/.test(who)) throw new Refused("That isn't a Roblox name."); if ((custom || discord) && !/^[\w.]{2,32}(#\d{4})?$/.test(discord)) throw new Refused("That isn't a Discord name.");
 		const pics = (Array.isArray(d.pics) ? d.pics : []).slice(0, MOST_PICS).map(p => picture(p, custom)), r = custom ? wish(d.recipe) : recipe(d.recipe, pics.length), { sql } = this.home, now = Date.now();
 		for (const { code } of this.home.rows("SELECT code FROM kits WHERE state IN ('new', 'no', 'old') AND at < ?", now - OLD)) { sql.exec("DELETE FROM kits WHERE code = ?", code); sql.exec("DELETE FROM kit_pics WHERE code = ?", code); }
-		if (this.home.rows("SELECT COUNT(*) AS n FROM kits WHERE state IN ('new', 'talk')")[0].n >= WAITING) throw new Refused("There are too many requests waiting right now. Try again in a few days.", 429);
+		if (this.home.rows("SELECT COUNT(*) AS n FROM kits WHERE state IN ('new', 'talk')")[0].n >= WAITING || (this.home.rows("SELECT SUM(LENGTH(data)) AS n FROM kit_pics")[0].n || 0) > ROOM) throw new Refused("There are too many requests waiting right now. Try again in a few days.", 429);
 		if (await this.often(request, "ask", A_DAY, DAY)) throw new Refused("That's enough requests for one day. Try again tomorrow.", 429);
 		const code = [...crypto.getRandomValues(new Uint8Array(8))].map(b => LETTERS[b % 32]).join("");
 		sql.exec("INSERT INTO kits (code, team, who, note, recipe, state, word, ids, at, done, kind, discord) VALUES (?, ?, ?, ?, ?, 'new', '', '{}', ?, 0, ?, ?)", code, team, who, note, JSON.stringify(r), now, custom ? "custom" : "premade", discord);
