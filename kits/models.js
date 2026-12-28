@@ -3,12 +3,12 @@
 // A new shirt: draw its pattern (draw.js, macron.js), then one line here. marks: where the maker's own logo sits on it. It belongs to the shirt:
 // nobody can move it, take it off or cover it (the user: "the manufacturer logo (in this case macron) cannot be taken out").
 //   colors = shirt, second colour, collar and details, shorts
-const MACRON = [["torso", 68, 372, 27], ["ra", 58, 272, 25], ["la", 279, 272, 25]];
+const MACRON = [["torso", 68, 372, 27], ["ra", 58, 272, 25], ["la", 279, 272, 25], ["ll", 196.5, 341.5, 23]]; // chest, both sleeves, and the left leg of the shorts across from the number
 const BRANDS = [
   { id: "macron", name: "Macron", shirts: [
     { name: "Wyvern Eco", design: "contour", colors: ["#16275a", "#4d79d6", "#ffffff", "#0d1533"], marks: MACRON },
     { name: "Wisp", design: "wisp", colors: ["#c3aed0", "#3c4047", "#3c4047", "#c3aed0"], marks: MACRON },
-    { name: "Totem", design: "totem", colors: ["#6f9fd8", "#3b5f94", "#10141c", "#3b5f94"], marks: MACRON },
+    { name: "Totem", design: "totem", colors: ["#6f9fd8", "#3b5f94", "#10141c", "#6f9fd8"], marks: MACRON },
     { name: "Arcane", design: "arcane", colors: ["#c01430", "#6d0a1e", "#ffffff", "#c01430"], marks: MACRON },
     { name: "Golem", design: "golem", colors: ["#f5824f", "#4a4d57", "#ffffff", "#4a4d57"], marks: MACRON },
     { name: "Themis", design: "themis", colors: ["#4b1a94", "#6a35c4", "#ffffff", "#4b1a94"], marks: MACRON },
