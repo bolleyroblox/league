@@ -15,7 +15,8 @@
 <canvas id="c" tabindex="0" role="application" aria-label="Your jersey on a player. Drag to turn the player, drag a logo to move it. With a logo chosen: arrow keys move it, plus and minus change its size, square brackets turn it, Delete removes it."></canvas>
 <div id="side" class="seg top" role="group" aria-label="Which shirt"><button type="button" data-side="team" aria-pressed="true">Team</button><button type="button" data-side="libero" aria-pressed="false">Libero</button></div>
 <div id="sleeves" class="seg top end" role="group" aria-label="Sleeves"><button type="button" data-long="0" aria-pressed="true">Short sleeves</button><button type="button" data-long="1" aria-pressed="false">Long</button></div>
-<div id="views" class="seg low" role="group" aria-label="Turn the player"><button type="button" data-view="front">Front</button><button type="button" data-view="right">Right</button><button type="button" data-view="back">Back</button><button type="button" data-view="left">Left</button></div>
+<div id="views" class="seg low" role="group" aria-label="Turn the player"><button type="button" data-view="front">Front</button><button type="button" data-view="right">Right</button><button type="button" data-view="back">Back</button><button type="button" data-view="left">Left</button><button type="button" title="Back to the whole player (R)">Reset view</button></div>
+<div id="snap" class="seg mid" role="group" aria-label="Snapping while you drag"><span>Snap to</span><button type="button" data-snap="jersey" aria-pressed="true" title="The jersey's middle and edges, the numbers and the maker's logo">Jersey</button><button type="button" data-snap="logos" aria-pressed="true" title="Your other logos and texts">Logos</button></div>
 <button type="button" id="nextPlayer" class="next" hidden>Next player</button>
 </div>
 <div class="panel">
@@ -36,14 +37,14 @@
 <label class="field"><span>Your Discord name</span><input type="text" id="cDiscord" maxlength="37" required pattern="@?[A-Za-z0-9._]{2,32}(#[0-9]{4})?" title="Your Discord username, like bolley.fan" autocomplete="off"></label>
 <label class="field"><span>What should it look like?</span><textarea id="idea" rows="5" maxlength="1000" minlength="10" required placeholder="The style, what goes where, a jersey you like"></textarea></label>
 <fieldset id="cColours"><legend>Team colours</legend><input type="color" value="#16275a" aria-label="First colour"><input type="color" value="#ffffff" aria-label="Second colour"><input type="color" value="#f4d35e" aria-label="Third colour"></fieldset>
-<div class="field"><span>Your logo, sponsors, and pictures of jerseys you like (up to 6)</span><button type="button" id="ideaAdd" class="quiet">Add pictures</button><input type="file" id="ideaFile" accept="image/png,image/jpeg,image/webp" multiple hidden><ul id="ideas" class="ideas"></ul></div>
+<div class="field"><span>Your logo, sponsors, and pictures of jerseys you like (up to 10)</span><button type="button" id="ideaAdd" class="quiet">Add pictures</button><input type="file" id="ideaFile" accept="image/png,image/jpeg,image/webp" multiple hidden><ul id="ideas" class="ideas"></ul></div>
 <label class="check"><input type="checkbox" required><span>We're allowed to use these logos</span></label>
 <button type="submit" class="cta big">Send it to the staff</button>
 </form></section>
 <section class="make first"><a id="change" class="back" href="#premade">Another shirt</a><h2 id="shirtName"></h2></section>
 <section class="make"><h2 id="coloursFor">Colours</h2><div id="palettes"></div><div id="colours"></div><button type="button" id="auto" class="quiet" hidden>Pick them for me again</button></section>
-<section class="make"><h2>Logos and sponsors</h2>
-<p class="sub">Put them on, then drag them on the player to wherever you want.</p>
+<section class="make"><h2>Logos and sponsors <small id="count"></small></h2>
+<p class="sub">Put them on, then drag them on the player to wherever you want. The wheel zooms to where you point, the middle mouse button moves the camera. Hold Alt to drag without snapping.</p>
 <div class="row"><button type="button" id="add" class="cta">Add a picture</button><button type="button" id="addText" class="quiet">Add text</button><input type="file" id="file" accept="image/png,image/jpeg,image/webp" multiple hidden></div>
 <ul id="items"></ul><p id="maker" class="sub"></p>
 <div id="chosen" hidden>

@@ -3,6 +3,7 @@
 // is its FakeHead. The shapes are built here from those measurements. Drawn with WebGL, no library.
 //   const stage = Stage(canvas);  stage.set(part, picture);  stage.long(true);  stage.look("front");  stage.hold(true): the idle waits
 //   stage.pick(x, y) -> { part, x, y }: what's under a point of the screen, in the picture's pixels
+//   stage.pan(dx, dy): the camera goes along with the mouse (screen pixels); stage.zoom(f, x, y): nearer to that point; stage.visit(part, x, y, w): to a logo
 let IDLE = []; // the idle: a look every 0.1 s (kits/idle.json; build.py puts it there): x y z of every joint in tenths of a degree, the hips' place too
 const Stage = canvas => {
   const gl = canvas.getContext("webgl2", { antialias: true, alpha: true, preserveDrawingBuffer: true }); if (!gl) return null;
@@ -95,7 +96,7 @@ const Stage = canvas => {
   set("face", face);
   function render(w, h, c, box) { // box: how much of the body has to fit, and its middle's height
     const f = 1 / Math.tan(13 * rad), aspect = w / h, dist = Math.max(box.h / 2, box.w / 2 / aspect) * f + 1, n = 1, fa = 90;
-    const world = chain(move(0, 0, -dist), rx(c.pitch * rad), ry(c.yaw * rad + Math.PI), move(0, -box.y, 0)); // (the front looks to -z, so the camera stands there)
+    const world = chain(move(0, 0, -dist), rx(c.pitch * rad), ry(c.yaw * rad + Math.PI), move(-(box.x || 0), -box.y, -(box.z || 0))); // (the front looks to -z, so the camera stands there)
     const view = mul(new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0]), world), eye = invert(world).slice(12, 15);
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(ground); gl.disable(gl.CULL_FACE); gl.depthMask(false); gl.uniformMatrix4fv(GV, false, view); gl.bindVertexArray(floor.vao); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0); gl.depthMask(true); gl.enable(gl.CULL_FACE);
@@ -105,10 +106,10 @@ const Stage = canvas => {
       gl.bindVertexArray(s.vao); gl.drawElements(gl.TRIANGLES, s.I.length, gl.UNSIGNED_SHORT, 0); }
     return view;
   }
-  const WHOLE = { h: 11.1, w: 5.4, y: -1.5 }, near = { torso: { h: 5.7, w: 4.5, y: .35 }, arm: { h: 4.4, w: 3.2, y: .8 }, leg: { h: 4.6, w: 3.4, y: -2.6 }, whole: WHOLE }; let frameBox = { ...WHOLE }, boxGoal = null;
+  const WHOLE = { h: 11.1, w: 5.4, x: 0, y: -1.5, z: 0 }, near = { torso: { h: 5.7, w: 4.5, x: 0, y: .35, z: 0 }, whole: WHOLE }; let frameBox = { ...WHOLE }, boxGoal = null;
   function tick(now) {
     const gone = Math.min(.1, (now - before) / 1000); before = now;
-    if (goal) { let d = ((goal.yaw - cam.yaw + 540) % 360) - 180; cam.yaw += d * .18; cam.pitch += (goal.pitch - cam.pitch) * .18; if (boxGoal) for (const k in frameBox) frameBox[k] += (boxGoal[k] - frameBox[k]) * .18; if (still.matches) { cam.yaw += d * .82; Object.assign(frameBox, boxGoal || {}); d = 0; } if (Math.abs(d) < .1 && (!boxGoal || Math.abs(boxGoal.h - frameBox.h) < .01)) { goal = boxGoal = null; } dirty = true; }
+    if (goal) { const k = 1 - Math.exp(-gone * 11); let d = ((goal.yaw - cam.yaw + 540) % 360) - 180; cam.yaw += d * k; cam.pitch += (goal.pitch - cam.pitch) * k; if (boxGoal) for (const q in frameBox) frameBox[q] += (boxGoal[q] - frameBox[q]) * k; if (still.matches) { cam.yaw += d * (1 - k); cam.pitch = goal.pitch; Object.assign(frameBox, boxGoal || {}); d = 0; } if (Math.abs(d) < .1 && (!boxGoal || Object.keys(frameBox).every(k => Math.abs(boxGoal[k] - frameBox[k]) < .01))) { goal = boxGoal = null; } dirty = true; }
     if (!held && !still.matches) { clock += gone; pose(clock); dirty = true; }
     const k = Math.min(devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * k), h = Math.round(canvas.clientHeight * k); if (w && h && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; dirty = true; }
     if (dirty && w && h) { dirty = false; inverse = invert(render(w, h, cam, frameBox)); for (const s of shapes) s.now = null; }
@@ -125,10 +126,20 @@ const Stage = canvas => {
         const t = (f0 * h0 + f1 * h1 + f2 * h2) / det; if (t > 0 && t < close - 1e-6) { close = t; const a = I[i] * 9, b = I[i + 1] * 9, c = I[i + 2] * 9; best = s.part ? { part: s.part, x: P[a + 6] * (1 - u - v) + P[b + 6] * u + P[c + 6] * v, y: P[a + 7] * (1 - u - v) + P[b + 7] * u + P[c + 7] * v } : null; } } }
     if (best) { const S = Kit.shape(best.part); best.x = S.x0 + ((((best.x - S.x0) % S.per) + S.per) % S.per); } return best;
   }
+  // studs a pixel of the screen is, where the camera looks; and which way right and up are for it
+  const grain = () => (2 * (Math.max(frameBox.h / 2, frameBox.w / 2 / (canvas.clientWidth / canvas.clientHeight)) + Math.tan(13 * rad))) / canvas.clientHeight;
+  function shift(right, up) { const m = mul(rx(cam.pitch * rad), ry(cam.yaw * rad + Math.PI)), lim = { x: 2.6, y: 6, z: 1.6 }; ["x", "y", "z"].forEach((k, n) => { frameBox[k] = Math.min(k === "y" ? 3.4 : lim[k], Math.max(-lim[k], frameBox[k] + m[n * 4] * right + m[n * 4 + 1] * up)); }); dirty = true; }
+  // the place on the body a pixel of a picture is at, and which way it looks there
+  function spot(part, x, y) {
+    for (const s of shapes) { if (s.part !== part) continue; const { P, I } = s, V = placed(s); for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i], I[i + 1], I[i + 2]], u = k => P[k * 9 + 6], v = k => P[k * 9 + 7], d = (u(b) - u(a)) * (v(c) - v(a)) - (u(c) - u(a)) * (v(b) - v(a)); if (Math.abs(d) < 1e-6) continue; const q = ((x - u(a)) * (v(c) - v(a)) - (u(c) - u(a)) * (y - v(a))) / d, r = ((u(b) - u(a)) * (y - v(a)) - (x - u(a)) * (v(b) - v(a))) / d; if (q < -1e-6 || r < -1e-6 || q + r > 1 + 1e-6) continue; const at = (A, w, n) => A[a * w + n] * (1 - q - r) + A[b * w + n] * q + A[c * w + n] * r; return { at: [0, 1, 2].map(n => at(V, 3, n)), look: [3, 4, 5].map(n => at(P, 9, n)) }; } }
+    return null;
+  }
   const VIEWS = { front: 0, back: 180, right: 90, left: -90 }; // (the player's own right and left)
   pose(0); requestAnimationFrame(tick);
   return { set, pick, long(on) { long = on; dirty = true; }, get isLong() { return long; }, hold(on) { held = on; }, look(yaw, how) { goal = { yaw: VIEWS[yaw] ?? yaw, pitch: 4 }; if (how) boxGoal = { ...near[how] }; dirty = true; }, spin(dx, dy) { goal = boxGoal = null; cam.yaw += dx; cam.pitch = Math.min(60, Math.max(-35, cam.pitch + dy)); dirty = true; },
-    zoom(f) { boxGoal = null; const h = Math.min(12.5, Math.max(2.4, frameBox.h * f)), k = h / frameBox.h; frameBox.h = h; frameBox.w *= k; dirty = true; }, lift(dy) { boxGoal = null; frameBox.y = Math.min(3, Math.max(-5.2, frameBox.y + dy * frameBox.h)); dirty = true; }, get yaw() { return cam.yaw; },
+    zoom(f, x, y) { goal = boxGoal = null; const h = Math.min(12.5, Math.max(1.1, frameBox.h * f)), k = h / frameBox.h, was = grain(); frameBox.h = h; frameBox.w *= k; if (x !== undefined) { const q = canvas.getBoundingClientRect(), less = was - grain(); shift((x - q.left - q.width / 2) * less, -(y - q.top - q.height / 2) * less); } dirty = true; },
+    pan(dx, dy) { goal = boxGoal = null; const k = grain(); shift(-dx * k, dy * k); }, get grain() { return grain() * 117; }, // (117 pixels of a picture are a stud)
+    visit(part, x, y, w) { const s = spot(part, x, y); if (!s) return; const [nx, ny, nz] = s.look, top = ny > .75, h = Math.min(5.6, Math.max(3.4, w / 117 * 8)); goal = { yaw: top ? 0 : Math.atan2(nx, -nz) / rad, pitch: top ? 38 : 6 }; boxGoal = { h, w: h * .8, x: s.at[0], y: s.at[1], z: s.at[2] }; dirty = true; }, get yaw() { return cam.yaw; },
     // a small picture of the player in these clothes, for the cards
     photo(pictures, w, h, c = { yaw: 22, pitch: 5 }, box = { h: 5.3, w: 4.4, y: .3 }) { const kept = { ...tex }, wasLong = long, cw = canvas.width, ch = canvas.height; for (const k in tex) if (k !== "face") delete tex[k]; for (const k in pictures) set(k, pictures[k]); long = false; pose(0); canvas.width = w; canvas.height = h; render(w, h, c, box); const out = Kit.canvas(w, h); out.getContext("2d").drawImage(canvas, 0, 0); for (const k in pictures) { gl.deleteTexture(tex[k]); delete tex[k]; } Object.assign(tex, kept); long = wasLong; pose(clock); canvas.width = cw; canvas.height = ch; if (inverse) render(cw, ch, cam, frameBox); dirty = true; return out; } };
 };

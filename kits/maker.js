@@ -9,7 +9,7 @@ const SETS = [["#16275a", "#4d79d6", "#ffffff", "#0d1533"], ["#b01226", "#5c0713
 const NAMES = { main: "Shirt", second: "Second colour", trim: "Collar and details", shorts: "Shorts", ink: "Names and numbers" };
 const SPOTS = { "Chest, left": { part: "torso", x: 172, y: 367, w: 50, h: 50 }, "Under the number": { part: "torso", x: 120, y: 590, w: 156, h: 90 }, "Back": { part: "torso", x: 471, y: 585, w: 176, h: 100 }, "Right sleeve": { part: "ra", x: 58, y: 338, w: 70, h: 80 }, "Left sleeve": { part: "la", x: 279, y: 338, w: 70, h: 80 }, "Shorts, left": { part: "ll", x: 168, y: 326, w: 60, h: 56 }, "Shorts, right side": { part: "rl", x: 58, y: 316, w: 62, h: 70 } };
 const WHERE = { torso: x => (x < 237 ? "front" : x < 354 ? "left" : x < 587 ? "back" : "right"), ra: () => "right", la: () => "left", rl: x => (x > 110 && x < 226 ? "front" : "right"), ll: x => (x > 110 && x < 226 ? "front" : "left") };
-const MOST_ITEMS = 14, MOST_PICS = 6, PIC_BYTES = 420e3;
+const MOST_ITEMS = 40, MOST_PICS = 20, MOST_IDEAS = 10, PIC_BYTES = 420e3, ALL_BYTES = 5.6e6; // (ALL_BYTES: every picture of a request together, as text)
 
 const palette = list => Object.fromEntries(CLOTHES.map((k, i) => [k, list[i]])), marksOf = ({ brand, shirt }) => shirt.marks.map(([part, x, y, w]) => ({ mark: brand.id, part, x, y, w, turn: 0 }));
 const fresh = () => ({ design: "contour", colors: palette(shirtOf("contour").shirt.colors), ink: null, own: false, libero: { on: true, colors: null, ink: null }, items: [] });
@@ -30,9 +30,11 @@ let due = new Set(), waiting = false;
 function redraw(parts = ALL) { for (const p of parts) due.add(p); if (!waiting) { waiting = true; requestAnimationFrame(flush); } }
 function flush() {
   waiting = false; if (!stage) return; const look = shown();
-  for (const part of due) { const c = finished ? finished.show(part, libero) : Kit.paint(part, look), x = c.getContext("2d"); Kit.words(x, part, who, finished ? finished.ink(libero) : look.colors.ink); if (chosen >= 0 && look.pics === pics && part.slice(0, 2) === kit.items[chosen].part.slice(0, 2)) frame(x, kit.items[chosen]); stage.set(part, c); }
+  for (const part of due) { const c = finished ? finished.show(part, libero) : Kit.paint(part, look), x = c.getContext("2d"); Kit.words(x, part, who, finished ? finished.ink(libero) : look.colors.ink); if (chosen >= 0 && look.pics === pics && part.slice(0, 2) === kit.items[chosen].part.slice(0, 2)) frame(x, kit.items[chosen]); if (guides && part.slice(0, 2) === guides.part.slice(0, 2)) rules(x); stage.set(part, c); }
   due.clear();
 }
+let guides = null; // { part, list }: what the logo in the hand has snapped to
+function rules(x) { const S = Kit.shape(guides.part); for (const g of guides.list) for (const r of g.axis === "x" ? [-S.per, 0, S.per] : [0]) { x.beginPath(); if (g.axis === "x") { x.moveTo(g.at + r, g.from); x.lineTo(g.at + r, g.until); } else { x.moveTo(g.from, g.at); x.lineTo(g.until, g.at); } x.lineWidth = 3.4; x.strokeStyle = "rgba(255,255,255,.75)"; x.stroke(); x.lineWidth = 1.7; x.strokeStyle = "#ff2e93"; x.stroke(); } }
 const partsOf = item => ALL.filter(p => p.slice(0, 2) === item.part.slice(0, 2));
 const KNOB = 6.5, tall = i => i.w * Kit.ratio(i, pics);
 function frame(x, i) { // round the chosen one: a dashed box, a square to make it bigger, a dot to turn it
@@ -43,7 +45,9 @@ function frame(x, i) { // round the chosen one: a dashed box, a square to make i
 // ---- keeping it: undo, and a copy in this browser
 const copy = () => JSON.stringify(kit); let before = copy(), keepTimer = 0;
 function changed(redo = ALL) { const now = copy(); if (now !== before) { undo.push(before); if (undo.length > 60) undo.shift(); before = now; } $("#undo").disabled = !undo.length; redraw(redo); lists(); clearTimeout(keepTimer); keepTimer = setTimeout(keep, 500); }
-function keep() { if (opened || desk.on || step !== "make") return; try { localStorage.setItem("bolley-kit", JSON.stringify({ kit, team, pics: pics.map(p => [p.data, p.name]) })); } catch {} } // (full or not allowed: then it isn't kept)
+const box = (mode, act) => new Promise((ok, no) => { const o = indexedDB.open("bolley-jerseys", 1); o.onupgradeneeded = () => o.result.createObjectStore("kept"); o.onerror = () => no(o.error); o.onsuccess = () => { const db = o.result, t = db.transaction("kept", mode), r = act(t.objectStore("kept")); t.oncomplete = () => { ok(r.result); db.close(); }; t.onerror = t.onabort = () => { no(t.error); db.close(); }; }; });
+async function keep() { if (opened || desk.on || step !== "make") return; try { await box("readwrite", s => s.put({ kit: JSON.parse(copy()), team, pics: pics.map(p => [p.data, p.name]) }, "draft")); localStorage.removeItem("bolley-kit"); } catch {} } // (full or not allowed: then it isn't kept)
+const kept = async () => { try { const d = await box("readonly", s => s.get("draft")); if (d) return d; } catch {} try { return JSON.parse(localStorage.getItem("bolley-kit") || "null"); } catch { return null; } }; // (the second is where it was at first)
 function goBack() { if (!undo.length) return; kit = JSON.parse(before = undo.pop()); chosen = Math.min(chosen, kit.items.length - 1); $("#undo").disabled = !undo.length; redraw(); lists(); }
 
 // ---- pictures people add
@@ -71,7 +75,7 @@ async function toPic(src, whole = false) { // -> { image, data (what's sent), ra
   let size = Math.min(1, 640 / Math.max(i.naturalWidth, i.naturalHeight));
   for (let n = 0; n < 6; n++, size *= .8) {
     const c = onto(i, Math.max(1, Math.round(i.naturalWidth * size)), Math.max(1, Math.round(i.naturalHeight * size))), plain = solid(c), out = trimmed(plain && !whole ? cut(c, plain) : c); if (!out) throw new Error("That picture is empty.");
-    const data = out.toDataURL("image/png"); if (data.length * .75 < PIC_BYTES) return { image: out, data, raw: src, whole, plain: !!plain };
+    const data = out.toDataURL("image/png"); if (data.length * .75 < PIC_BYTES) return { image: out, data, raw: plain ? src : null, whole, plain: !!plain };
   }
   throw new Error("That picture is too big. Try a simpler logo.");
 }
@@ -79,22 +83,32 @@ const readFile = f => new Promise((ok, no) => { const r = new FileReader(); r.on
 const freeSpot = () => Object.entries(SPOTS).find(([, s]) => !kit.items.some(i => i.part === s.part && Math.abs(i.x - s.x) < 45 && Math.abs(i.y - s.y) < 45))?.[0] || "Under the number";
 const fit = (item, s) => { const r = Kit.ratio(item, pics); return { ...item, part: s.part, x: s.x, y: s.y, w: Math.round(Math.min(s.w, s.h / r) * 10) / 10 }; };
 function put(item, spot = freeSpot()) {
-  if (kit.items.length >= MOST_ITEMS) return say(`A kit can have ${MOST_ITEMS} logos.`, true);
+  if (kit.items.length >= MOST_ITEMS) return say(`A jersey can have ${MOST_ITEMS} logos.`, true);
   kit.items.push({ turn: 0, ...fit(item, SPOTS[spot]) }); pickItem(kit.items.length - 1, true); changed();
 }
 async function addFiles(files) {
   for (const f of files) try {
     if (!/^image\/(png|jpeg|webp)$/.test(f.type)) throw new Error(`${f.name}: use a PNG, JPG or WebP picture.`); if (f.size > 12e6) throw new Error(`${f.name} is bigger than 12 MB.`);
     const p = await toPic(await readFile(f)); p.name = f.name.replace(/\.\w+$/, "").slice(0, 24);
-    let n = pics.findIndex((q, k) => q.data === p.data || !kit.items.some(i => i.pic === k) && !undo.some(u => u.includes(`"pic":${k},`))); if (n < 0) { if (pics.length >= MOST_PICS) throw new Error(`A kit can have ${MOST_PICS} different pictures.`); n = pics.length; } pics[n] = p; put({ pic: n });
+    let n = pics.findIndex((q, k) => q.data === p.data || !kit.items.some(i => i.pic === k) && !undo.some(u => u.includes(`"pic":${k},`))); if (n < 0) { if (pics.length >= MOST_PICS) throw new Error(`A jersey can have ${MOST_PICS} different pictures.`); n = pics.length; } pics[n] = p; put({ pic: n });
   } catch (e) { say(e.message, true); }
 }
 
 // ---- the chosen logo
 function pickItem(n, turnTo) { const old = chosen; chosen = n; if (old >= 0 && kit.items[old]) redraw(partsOf(kit.items[old])); if (n >= 0) { redraw(partsOf(kit.items[n])); if (turnTo) showItem(kit.items[n]); } lists(); }
-const showItem = i => stage?.look(WHERE[i.part.slice(0, 2) === "to" ? "torso" : i.part](i.x), i.part === "torso" ? "torso" : i.part[1] === "a" ? "arm" : "leg");
+const showItem = i => stage?.visit(i.part, i.x, i.y, i.w);
 function removeItem(n) { const parts = partsOf(kit.items[n]); kit.items.splice(n, 1); chosen = -1; changed(parts); }
 function change(values, parts) { const i = kit.items[chosen]; if (!i) return; const was = partsOf(i); Object.assign(i, values); changed(parts || [...new Set([...was, ...partsOf(i)])]); }
+
+// ---- snapping: to the jersey (its middle and edges, the numbers, the maker's logo) and to the other logos, or not at all
+const snapping = { jersey: true, logos: true }; try { Object.assign(snapping, JSON.parse(localStorage.getItem("bolley-snap") || "{}")); } catch {}
+const boxOf = i => { const a = (i.turn || 0) * Math.PI / 180, w = i.w, h = tall(i), c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); return { x: i.x, y: i.y, hx: (w * c + h * s) / 2, hy: (w * s + h * c) / 2 }; };
+function snapItem(i, off) {
+  guides = null; if (off || (!snapping.jersey && !snapping.logos)) return; const S = Kit.shape(i.part), part = i.part, others = [], twin = Snap.TWIN[part], halves = o => [o, Snap.mirror(part, o)];
+  if (snapping.logos) for (const o of kit.items) if (o !== i) { if (o.part === part) others.push(...(part === "torso" ? halves(boxOf(o)) : [boxOf(o)])); else if (o.part === twin) others.push(Snap.mirror(part, boxOf(o))); }
+  if (snapping.jersey) { for (const m of marksOf(shirtOf(kit.design))) if (m.part === part) others.push(...(part === "torso" ? halves(boxOf(m)) : [boxOf(m)])); others.push(...(Snap.PRINTS[part] || [])); }
+  const s = Snap.to(boxOf(i), others, snapping.jersey ? Snap.LINES[part] : [], Math.min(12, Math.max(1.6, stage.grain * 8)), S.per); i.x = Math.round((S.x0 + ((s.x - S.x0) % S.per + S.per) % S.per) * 10) / 10; i.y = Math.round(s.y * 10) / 10; if (s.guides.length) guides = { part, list: s.guides };
+}
 
 // ---- hands on the player
 function hands(canvas) {
@@ -102,8 +116,9 @@ function hands(canvas) {
   const local = (i, p) => { const S = Kit.shape(i.part); let dx = p.x - i.x; dx -= Math.round(dx / S.per) * S.per; const dy = p.y - i.y, a = -i.turn * Math.PI / 180; return [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a), dx, dy]; };
   const over = p => { for (let n = kit.items.length - 1; n >= 0; n--) { const i = kit.items[n]; if (i.part !== p.part) continue; const [a, b] = local(i, p); if (Math.abs(a) < Math.max(i.w / 2, 9) + 3 && Math.abs(b) < Math.max(tall(i) / 2, 9) + 3) return n; } return -1; };
   const knob = p => { const i = kit.items[chosen]; if (!i || i.part !== p.part) return null; const [a, b] = local(i, p), w = i.w / 2 + 5, h = tall(i) / 2 + 5; return Math.hypot(a - w, b - h) < 15 ? "size" : Math.hypot(a, b + h + 15) < 14 ? "turn" : null; };
+  canvas.addEventListener("mousedown", e => { if (e.button === 1) e.preventDefault(); }); // (the middle button is for the camera, not for the browser's own scrolling)
   canvas.addEventListener("pointerdown", e => {
-    canvas.setPointerCapture(e.pointerId); down.set(e.pointerId, [e.clientX, e.clientY]); if (down.size > 1) { grab = { kind: "pinch" }; pinch = 0; return; }
+    if (e.button > 1) return; canvas.setPointerCapture(e.pointerId); down.set(e.pointerId, [e.clientX, e.clientY]); if (e.button === 1) { grab = { kind: "pan" }; canvas.classList.add("holding"); return; } if (down.size > 1) { grab = { kind: "pinch" }; pinch = 0; return; }
     const p = busy() ? null : stage.pick(e.clientX, e.clientY), k = p && knob(p), n = p && !k ? over(p) : -1;
     if (k) { const i = kit.items[chosen], [a, b] = local(i, p); grab = { kind: k, w: i.w, from: Math.hypot(a, b) }; } else if (n >= 0) { if (n !== chosen) pickItem(n); const [, , dx, dy] = local(kit.items[n], p); grab = { kind: "move", dx, dy }; } else grab = { kind: "spin", still: true };
     canvas.classList.toggle("holding", true); stage.hold(grab.kind !== "spin");
@@ -111,16 +126,17 @@ function hands(canvas) {
   canvas.addEventListener("pointermove", e => {
     if (!down.has(e.pointerId)) { if (e.pointerType === "mouse" && !busy()) { const p = stage.pick(e.clientX, e.clientY), k = p && knob(p); canvas.style.cursor = k === "size" ? "nwse-resize" : k || (p && over(p) >= 0) ? "move" : "grab"; } return; }
     const [x, y] = down.get(e.pointerId); down.set(e.pointerId, [e.clientX, e.clientY]);
-    if (grab?.kind === "pinch") { const q = [...down.values()]; if (q.length > 1) { const d = Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]); if (pinch) stage.zoom(pinch / d); pinch = d; stage.lift((e.clientY - y) / canvas.clientHeight / 2); } return; }
-    if (grab?.kind === "spin") { if (Math.hypot(e.clientX - x, e.clientY - y) > 1) grab.still = false; if (e.shiftKey) stage.lift((e.clientY - y) / canvas.clientHeight); else stage.spin((e.clientX - x) * .45, (e.clientY - y) * .3); return; }
+    if (grab?.kind === "pinch") { const q = [...down.values()]; if (q.length > 1) { const d = Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]); if (pinch) stage.zoom(pinch / d, (q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2); pinch = d; stage.pan((e.clientX - x) / 2, (e.clientY - y) / 2); } return; }
+    if (grab?.kind === "pan") { stage.pan(e.clientX - x, e.clientY - y); return; }
+    if (grab?.kind === "spin") { if (Math.hypot(e.clientX - x, e.clientY - y) > 1) grab.still = false; if (e.shiftKey) stage.pan(e.clientX - x, e.clientY - y); else stage.spin((e.clientX - x) * .45, (e.clientY - y) * .3); return; }
     const p = stage.pick(e.clientX, e.clientY), i = kit.items[chosen]; if (!p || !i) return; const was = partsOf(i);
-    if (grab.kind === "move") { if (p.part !== i.part && Kit.shape(p.part) !== Kit.shape(i.part)) i.w = Math.min(i.w, 150); i.part = p.part; const S = Kit.shape(i.part), x0 = p.x - grab.dx; i.x = Math.round((S.x0 + ((x0 - S.x0) % S.per + S.per) % S.per) * 10) / 10; i.y = Math.round(Math.min(Kit.ends(i.part) - 4, Math.max(S.cap[1] + 6, p.y - grab.dy)) * 10) / 10; }
-    else if (p.part === i.part) { const [a, b, dx, dy] = local(i, p); if (grab.kind === "size") i.w = Math.round(Math.min(i.part === "torso" ? 420 : 260, Math.max(8, grab.w * Math.hypot(a, b) / Math.max(4, grab.from))) * 10) / 10; else { let t = Math.atan2(dy, dx) * 180 / Math.PI + 90; const s = Math.round(t / 90) * 90; if (Math.abs(t - s) < 5) t = s; i.turn = Math.round(((t + 540) % 360) - 180); } }
+    if (grab.kind === "move") { if (p.part !== i.part && Kit.shape(p.part) !== Kit.shape(i.part)) i.w = Math.min(i.w, 150); i.part = p.part; const S = Kit.shape(i.part), x0 = p.x - grab.dx; i.x = Math.round((S.x0 + ((x0 - S.x0) % S.per + S.per) % S.per) * 10) / 10; i.y = Math.round(Math.min(Kit.ends(i.part) - 4, Math.max(S.cap[1] + 6, p.y - grab.dy)) * 10) / 10; snapItem(i, e.altKey); }
+    else if (p.part === i.part) { const [a, b, dx, dy] = local(i, p); if (grab.kind === "size") i.w = Math.round(Math.min(i.part === "torso" ? 420 : 260, Math.max(8, grab.w * Math.hypot(a, b) / Math.max(4, grab.from))) * 10) / 10; else { let t = Math.atan2(dy, dx) * 180 / Math.PI + 90; const s = Math.round(t / 90) * 90; if (Math.abs(t - s) < 5 && (snapping.jersey || snapping.logos) && !e.altKey) t = s; i.turn = Math.round(((t + 540) % 360) - 180); } }
     redraw([...new Set([...was, ...partsOf(i)])]); sliders();
   });
-  const up = e => { if (!down.delete(e.pointerId)) return; if (grab?.kind === "spin" && grab.still && chosen >= 0) pickItem(-1); else if (["move", "size", "turn"].includes(grab?.kind)) changed([]); if (!down.size) { grab = null; canvas.classList.remove("holding"); stage.hold(false); } };
+  const up = e => { if (!down.delete(e.pointerId)) return; if (guides) { const p = guides.part; guides = null; redraw(ALL.filter(q => q.slice(0, 2) === p.slice(0, 2))); } if (grab?.kind === "spin" && grab.still && chosen >= 0) pickItem(-1); else if (["move", "size", "turn"].includes(grab?.kind)) changed([]); if (!down.size) { grab = null; canvas.classList.remove("holding"); stage.hold(false); } };
   canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
-  canvas.addEventListener("wheel", e => { e.preventDefault(); stage.zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .0022)); }, { passive: false });
+  canvas.addEventListener("wheel", e => { e.preventDefault(); stage.zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .0022), e.clientX, e.clientY); }, { passive: false });
   canvas.addEventListener("keydown", e => {
     const i = kit.items[chosen], s = e.shiftKey ? 12 : 3, k = e.key; if (!i || busy()) { const d = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -6], ArrowDown: [0, 6] }[k]; if (d) { stage.spin(...d); e.preventDefault(); } return; }
     const v = { ArrowLeft: { x: i.x - s }, ArrowRight: { x: i.x + s }, ArrowUp: { y: i.y - s }, ArrowDown: { y: i.y + s }, "+": { w: Math.min(420, i.w * 1.06) }, "-": { w: Math.max(8, i.w / 1.06) }, "[": { turn: i.turn - 3 }, "]": { turn: i.turn + 3 } }[k];
@@ -155,10 +171,10 @@ function lists() {
   $("#colours").replaceChildren(...["main", "second", "trim", "shorts", "ink"].map(k => { const i = el("input", { type: "color", value: c[k] }); i.oninput = () => { liveColour(k, i.value); }; i.onchange = () => setColour(k, i.value); return el("label", { className: "colour" }, i, el("span", {}, NAMES[k])); }));
   $("#palettes").hidden = libero; $("#auto").hidden = !libero || !kit.libero.colors && !kit.libero.ink;
   // logos
-  $("#items").replaceChildren(...kit.items.map((i, n) => { const t = el("canvas", { width: 72, height: 48 }), x = t.getContext("2d"), r = Kit.ratio(i, pics), w = Math.min(64, 40 / r); x.fillStyle = i.text !== undefined || i.flat ? (Kit.light(i.color || c.ink) > .4 ? "#2a3166" : "#e9edf9") : "#8089ab"; x.fillRect(0, 0, 72, 48); drawSmall(x, i, w, c.ink);
+  const list = $("#items"), was = list.scrollTop; list.replaceChildren(...kit.items.map((i, n) => { const t = el("canvas", { width: 72, height: 48 }), x = t.getContext("2d"), r = Kit.ratio(i, pics), w = Math.min(64, 40 / r); x.fillStyle = i.text !== undefined || i.flat ? (Kit.light(i.color || c.ink) > .4 ? "#2a3166" : "#e9edf9") : "#8089ab"; x.fillRect(0, 0, 72, 48); drawSmall(x, i, w, c.ink);
     const b = el("button", { type: "button", className: "item" }, t, el("span", {}, i.text !== undefined ? `“${i.text}”` : pics[i.pic]?.name || "Logo", el("small", {}, placeName(i)))); b.setAttribute("aria-pressed", n === chosen); b.onclick = () => pickItem(n === chosen ? -1 : n, true);
     const d = el("button", { type: "button", className: "x", title: "Remove", ariaLabel: "Remove this logo" }, "×"); d.onclick = () => removeItem(n); return el("li", {}, b, d); }));
-  $("#maker").textContent = `The ${brand.name} logo belongs to the shirt and always stays on it.`; sliders();
+  list.scrollTop = was; const row = $(".item[aria-pressed=true]", list)?.parentElement; if (row) { const a = row.offsetTop - list.offsetTop; if (a < list.scrollTop) list.scrollTop = a; else if (a + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = a + row.offsetHeight - list.clientHeight; } $("#count").textContent = kit.items.length ? `${kit.items.length} of ${MOST_ITEMS}` : ""; $("#maker").textContent = `The ${brand.name} logo belongs to the shirt and always stays on it.`; sliders();
   // what's not right yet
   const notes = []; for (const [side, name] of kit.libero.on ? [[false, "shirt"], [true, "libero shirt"]] : [[false, "shirt"]]) { const q = colours(side); if (Kit.contrast(q.ink, q.main) < 2.2) notes.push(`Names and numbers are hard to read on the ${name}. Pick a lighter or darker colour for one of them.`); else if (Kit.contrast(q.ink, q.shorts) < 1.8) notes.push(`The number on the shorts can't be seen on the ${side ? "libero's" : "team's"} shorts. Names and numbers have one colour everywhere.`); }
   kit.items.forEach(i => { const w = Kit.clash(i, pics); if (w) notes.push(`${i.text !== undefined ? `“${i.text}”` : pics[i.pic]?.name ? `“${pics[i.pic].name}”` : "A logo"} is where the game prints ${w}. Move it a little.`); const h = tall(i) / 2; if (marksOf({ brand, shirt }).some(m => m.part === i.part && Math.abs(m.x - i.x) < (m.w + i.w) / 2 - 2 && Math.abs(m.y - i.y) < m.w * .65 + h - 2)) notes.push(`${i.text !== undefined ? `“${i.text}”` : "A logo"} is under the ${brand.name} logo, which always stays on the shirt. Move it a little.`); });
@@ -184,11 +200,13 @@ function wire() {
   $("#whole").onchange = async e => { const i = kit.items[chosen], p = pics[i.pic]; try { pics[i.pic] = { ...(await toPic(p.raw, !e.target.checked)), name: p.name }; changed(); } catch (x) { say(x.message, true); } };
   $("#spots").replaceChildren(...Object.keys(SPOTS).map(n => { const b = el("button", { type: "button" }, n); b.onclick = () => { Object.assign(kit.items[chosen], fit(kit.items[chosen], SPOTS[n]), { turn: 0 }); changed(); showItem(kit.items[chosen]); }; return b; }));
   $("#undo").onclick = goBack; addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); goBack(); } });
-  $("#startOver").onclick = () => { if (!confirm("Start again with an empty kit? Your logos go too.")) return; kit = fresh(); pics = []; undo = []; before = copy(); chosen = -1; opened = null; try { localStorage.removeItem("bolley-kit"); } catch {} location.hash = "premade"; };
+  $("#startOver").onclick = () => { if (!confirm("Start again with an empty jersey? Your logos go too.")) return; kit = fresh(); pics = []; undo = []; before = copy(); chosen = -1; opened = null; try { localStorage.removeItem("bolley-kit"); } catch {} box("readwrite", s => s.delete("draft")).catch(() => {}); location.hash = "premade"; };
   $("#custom").onsubmit = sendCustom; $$("#cColours input").forEach(i => { i.oninput = () => redraw(); }); $("#ideaAdd").onclick = () => $("#ideaFile").click(); $("#ideaFile").onchange = async e => { const f = [...e.target.files]; e.target.value = ""; await addIdeas(f); }; $("#byCode").onsubmit = e => { e.preventDefault(); location.hash = "request/" + $("#code").value.trim().toUpperCase(); };
   $$("#side button").forEach(b => { b.onclick = () => { libero = b.dataset.side === "libero"; $$("#side button").forEach(q => q.setAttribute("aria-pressed", q === b)); redraw(); lists(); }; });
   $$("#sleeves button").forEach(b => { b.onclick = () => { stage?.long(b.dataset.long === "1"); $$("#sleeves button").forEach(q => q.setAttribute("aria-pressed", q === b)); }; });
-  $$("#views button").forEach(b => { b.onclick = () => stage?.look(b.dataset.view, "whole"); });
+  $$("#views button").forEach(b => { b.onclick = () => stage?.look(b.dataset.view || "front", "whole"); });
+  $$("#snap button").forEach(b => { const k = b.dataset.snap; b.setAttribute("aria-pressed", snapping[k]); b.onclick = () => { snapping[k] = !snapping[k]; b.setAttribute("aria-pressed", snapping[k]); try { localStorage.setItem("bolley-snap", JSON.stringify(snapping)); } catch {} say(snapping.jersey || snapping.logos ? "Logos snap to " + [snapping.jersey && "the jersey", snapping.logos && "other logos"].filter(Boolean).join(" and ") + "." : "Snapping is off."); }; });
+  addEventListener("keydown", e => { if (e.key.toLowerCase() === "r" && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) stage?.look("front", "whole"); });
   $("#liberoOn").onchange = e => { kit.libero.on = e.target.checked; changed([]); };
   $("#nextPlayer").onclick = () => { const own = people.filter(p => p.team === teams.find(t => t.name === team)?.short); if (!own.length) return; const at = own.findIndex(p => p.user === who.name), p = own[(at + 1) % own.length]; who = { name: p.user, n: p.n ?? "" }; redraw(["torso", "rl"]); };
   $("#team").onchange = e => { pickTeam(e.target.value); keep(); }; $("#send").onsubmit = send;
@@ -202,7 +220,9 @@ function pickTeam(name) {
 // ---- sending it, and what became of it
 const API = window.KITS_API || (async (path, options = {}) => { const r = await fetch("/api/" + path, { ...options, headers: { ...options.headers, ...(desk.key && { "X-Kits-Key": desk.key }) } }); let d = null; try { d = await r.json(); } catch {} if (!r.ok) throw Object.assign(new Error(d?.error || "The site didn't answer. Try again in a minute."), { status: r.status }); return d; });
 const recipe = () => ({ v: 1, design: kit.design, colors: colours(false), libero: kit.libero.on ? colours(true) : null, items: kit.items.map(({ part, x, y, w, turn, flat, color, pic, text }) => ({ part, x, y, w, turn: turn || 0, ...(flat && { flat: true }), ...(color && { color }), ...(text !== undefined ? { text } : { pic }) })) });
-function slim() { const used = [...new Set(kit.items.filter(i => i.pic !== undefined).map(i => i.pic))], r = recipe(); for (const i of r.items) if (i.pic !== undefined) i.pic = used.indexOf(i.pic); return { recipe: r, pics: used.map(n => ({ name: pics[n].name || "", data: pics[n].data })) }; }
+function slim() { const used = [...new Set(kit.items.filter(i => i.pic !== undefined).map(i => i.pic))], r = recipe(); for (const i of r.items) if (i.pic !== undefined) i.pic = used.indexOf(i.pic); const out = used.map(n => ({ name: pics[n].name || "", data: pics[n].data, image: pics[n].image }));
+  for (let t = 0; t < 40 && out.reduce((s, p) => s + p.data.length, 0) > ALL_BYTES; t++) { const p = out.reduce((a, b) => (b.data.length > a.data.length ? b : a)); p.image = onto(p.image, Math.max(1, Math.round(p.image.width * .85)), Math.max(1, Math.round(p.image.height * .85))); p.data = p.image.toDataURL("image/png"); } // (very many big ones: the biggest get a little smaller until they all fit)
+  return { recipe: r, pics: out.map(({ name, data }) => ({ name, data })) }; }
 const waitFor = async (b, text, fn) => { const was = b.textContent; b.disabled = true; b.textContent = text; try { await fn(); } catch (x) { say(x.message, true); } b.disabled = false; b.textContent = was; };
 const ask = async body => { const d = await API("kits", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); try { localStorage.setItem("bolley-kit-code", d.code); } catch {} location.hash = "request/" + d.code; };
 function send(e) {
@@ -212,7 +232,7 @@ function send(e) {
 let ideas = []; // a custom jersey's pictures: logos, sponsors, examples
 async function addIdeas(files) {
   for (const f of files) try {
-    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) throw new Error(`${f.name}: use a PNG, JPG or WebP picture.`); if (ideas.length >= MOST_PICS) throw new Error(`You can send ${MOST_PICS} pictures.`);
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) throw new Error(`${f.name}: use a PNG, JPG or WebP picture.`); if (ideas.length >= MOST_IDEAS) throw new Error(`You can send ${MOST_IDEAS} pictures.`);
     const i = await load(await readFile(f)); let size = Math.min(1, 1200 / Math.max(i.naturalWidth, i.naturalHeight)), data = ""; for (let n = 0; n < 8; n++, size *= .8) { const c = onto(i, Math.max(1, Math.round(i.naturalWidth * size)), Math.max(1, Math.round(i.naturalHeight * size))); data = c.toDataURL("image/png"); if (data.length * .75 > PIC_BYTES && !clearIn(c)) data = c.toDataURL("image/jpeg", .86); if (data.length * .75 < PIC_BYTES) break; }
     if (data.length * .75 >= PIC_BYTES) throw new Error(`${f.name} is too big.`); ideas.push({ name: f.name.replace(/\.\w+$/, "").slice(0, 24), data });
   } catch (e) { say(e.message, true); }
@@ -247,7 +267,7 @@ async function route() {
   show(); stage?.look("front", "whole"); scrollTo(0, 0);
 }
 async function draft() { // what was being made in this browser
-  try { const d = JSON.parse(localStorage.getItem("bolley-kit") || "null"); if (d?.kit?.items) { pics = await Promise.all(d.pics.map(async ([s, name]) => ({ ...(await toPic(s, true)), data: s, name }))); kit = d.kit; kit.items = kit.items.filter(i => !i.mark); team = d.team || ""; hasDraft = true; before = copy(); return; } } catch {}
+  try { const d = await kept(); if (d?.kit?.items) { pics = await Promise.all(d.pics.map(async ([s, name]) => ({ ...(await toPic(s, true)), data: s, name }))); kit = d.kit; kit.items = kit.items.filter(i => !i.mark); team = d.team || ""; hasDraft = true; before = copy(); return; } } catch {}
   kit = fresh(); pics = []; before = copy(); hasDraft = false;
 }
 
