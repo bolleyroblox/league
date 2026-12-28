@@ -18,6 +18,9 @@ const API = "https://apis.roblox.com/cloud/v2/";
 
 const fingerprint = async v => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)))].slice(0, 6).map(b => b.toString(16).padStart(2, "0")).join("");
 
+// the kit somebody wears: a libero's own, if their team has one
+const kitFor = (p, team) => p.kit || (p.pos === "Libero" && team?.libero) || team?.kit;
+
 export class Booth {
 	constructor(home) {
 		this.home = home; // (League: its database, settings and the people watching)
@@ -31,10 +34,10 @@ export class Booth {
 		for (const [k, v] of Object.entries(values)) this.home.sql.exec(`UPDATE photos SET ${k} = ? WHERE id = ?`, v, id); // (k: only from this file)
 	}
 	// everything a photo shows, as one word: another word = another photo
-	want(p, team, look) { return p.shirt ? [KIT, "shirt", ...team.kit.flat()].join("|") : look && team && [KIT, team.color, p.n ?? "", p.captain ? 1 : 0, look, ...(team.kit || []).flat()].join("|"); }
-	// every team with a kit: a picture of its empty shirt, made and kept like a player's photo (its id: the kit's torso picture). For the line-up
-	shirts(league) { const seen = new Set(); return league.teams.filter(t => t.kit && !seen.has(t.kit[0][0]) && seen.add(t.kit[0][0])).map(t => ({ id: t.kit[0][0], shirt: true, team: t.short, n: null })); }
-	shirtUrls(league) { if (!this.on) return {}; const rows = this.rows(); return Object.fromEntries(league.teams.filter(t => t.kit && rows[t.kit[0][0]]?.url && rows[t.kit[0][0]].made === this.want({ shirt: true }, t)).map(t => [t.short, rows[t.kit[0][0]].url])); }
+	want(p, team, look) { return p.shirt ? [KIT, "shirt", ...p.kit.flat()].join("|") : look && team && [KIT, team.color, p.n ?? "", p.captain ? 1 : 0, look, ...(kitFor(p, team) || []).flat()].join("|"); }
+	// every kit, a libero's too: a picture of its empty shirt, made and kept like a player's photo (its id: the kit's torso picture). For the line-up
+	shirts(league) { const seen = new Set(); return league.teams.flatMap(t => [t.kit, t.libero].filter(k => k && !seen.has(k[0][0]) && seen.add(k[0][0])).map(kit => ({ id: kit[0][0], shirt: true, team: t.short, n: null, kit }))); }
+	shirtUrls(league) { if (!this.on) return {}; const rows = this.rows(); return Object.fromEntries(this.shirts(league).filter(s => rows[s.id]?.url && rows[s.id].made === this.want(s)).map(s => [s.id, rows[s.id].url])); }
 	// { player id: photo } for the page, only the ones that are still right
 	urls(league) { return this.right(league, "url"); }
 	// { player id: the uploaded model } for the game's locker room (Player.LeagueTeams puts those players in it)
@@ -97,7 +100,7 @@ export class Booth {
 		if (!due.length) return waiting ? STEP : IDLE;
 
 		// (only numbers, yes / no and colours' hex go into the script)
-		const jobs = due.map(({ p, want }) => { const t = team[p.team], [ids, ink] = t.kit || []; return { id: p.id, ...(p.shirt && { shirt: true }), ...(p.n !== null && { n: p.n }), captain: !!p.captain, color: t.color.replace("#", ""), ...(ids && { kit: ids }), ...(ink && { ink: ink.replace("#", "") }), want }; });
+		const jobs = due.map(({ p, want }) => { const t = team[p.team], [ids, ink] = kitFor(p, t) || []; return { id: p.id, ...(p.shirt && { shirt: true }), ...(p.n !== null && { n: p.n }), captain: !!p.captain, color: t.color.replace("#", ""), ...(ids && { kit: ids }), ...(ink && { ink: ink.replace("#", "") }), want }; });
 		const script = `local JOBS, PREVIEW = game:GetService("HttpService"):JSONDecode([==[${JSON.stringify(jobs.map(({ want, ...j }) => j))}]==]), nil\n${SCRIPT}`;
 		const [universe, place] = this.home.env.BOOTH.split("/"), r = await this.ask(`universes/${universe}/places/${place}/luau-execution-session-tasks`, { script, timeout: "280s" });
 		if (r.status === 200 && /^universes\/[\w/-]+$/.test(r.d?.path || "")) {
