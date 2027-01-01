@@ -1,0 +1,2 @@
+// kits/models.js, put here by build.py
+export default {"contour": "Macora Wyvern Eco", "wisp": "Macora Wisp", "totem": "Macora Totem", "arcane": "Macora Arcane", "golem": "Macora Golem", "themis": "Macora Themis", "alioth": "Macora Alioth", "sceptrum": "Macora Sceptrum", "skat": "Macora Skat", "wyrm": "Macora Wyrm", "polis": "Macora Polis", "slash": "Bolley Slash", "peak": "Bolley Peak", "halftone": "Bolley Fade", "net": "Bolley Net", "classic": "Bolley Classic"};

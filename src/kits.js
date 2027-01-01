@@ -1,9 +1,10 @@
 // The kit maker's service (2026-12-28, the user: "teams can add their logos and sponsors on it wherever they want, and request the
 // jerseys to be put ingame from the same site"). It has to work without anybody's help, so there's nothing clever in here:
 //
-//   POST /api/kits                      a team asks for a jersey: { kind, team, who, discord, note, recipe, pics } -> { code }. Everyone may, a few a day
+//   POST /api/kits                      a team asks for a jersey: { kind, team, who, discord, note, recipe, pics, shot } -> { code }. Everyone who's signed in
+//                                       with Discord may, a few a day (src/discord.js; before that's set up: everyone). shot: how it looks, for the staff's channel
 //                                       kind premade: the recipe draws it. kind custom: recipe = { idea, colors }, the staff makes it with them
-//   GET  /api/kits/<code>               that request again, for whoever has the code: { kind, team, state, word, recipe, pics }
+//   GET  /api/kits/<code>               that request again, for whoever has the code: { kind, team, state, word, by, recipe, pics }
 //   GET  /api/desk                      every request (from here on only with the password: secret DESK_KEY, header X-Kits-Key)
 //   POST /api/desk/<code>/picture?set=team|libero&part=<part>    one finished picture (PNG) goes to Roblox -> { op }
 //   GET  /api/desk/<code>/op?id=<op>    -> { id } once Roblox has it, {} until then
@@ -15,14 +16,14 @@
 // the desk does it by hand: download, upload, paste the ids. The sheet's Kit cell goes first: dress() only fills empty ones.
 const PARTS = ["torso", "ra", "la", "rl", "ll", "ral", "lal"], NAMES = { torso: "torso", ra: "right arm", la: "left arm", rl: "right leg", ll: "left leg", ral: "long right arm", lal: "long left arm" };
 const DESIGN = /^[a-z][a-z0-9-]{1,23}$/, HEX = /^#[0-9a-f]{6}$/, CODE = /^[A-Z0-9]{8}$/, LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // (no I, O, 0, 1: they get mixed up)
-const MOST_PICS = 20, PIC = 460e3, MOST_ITEMS = 40, PICTURE = 4e6, ROOM = 300e6; // bytes; ROOM: all the logos of all requests together
+const MOST_PICS = 20, PIC = 460e3, SHOT = 420e3, MOST_ITEMS = 40, PICTURE = 4e6, ROOM = 300e6; // bytes; ROOM: all the logos of all requests together
 const A_DAY = 6, WAITING = 150, DAY = 86400e3, OLD = 60 * DAY; // requests from one address a day, open ones in all, how long one nobody answers stays
-export const MOST_BODY = 6.4e6;
+export const MOST_BODY = 6.9e6;
 const ASSETS = "https://apis.roblox.com/assets/v1/";
 
 class Refused extends Error { constructor(text, status = 400) { super(text); this.status = status; } }
-const words = (v, max) => String(v ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
-const key = s => s.toLowerCase().replace(/\s+/g, " ");
+export const words = (v, max) => String(v ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
+export const key = s => s.toLowerCase().replace(/\s+/g, " ");
 const number = (v, from, to) => { if (!Number.isFinite(v)) throw new Refused("That isn't a jersey."); return Math.round(Math.min(to, Math.max(from, v)) * 10) / 10; };
 
 // only what the page can draw, whatever was sent
@@ -55,6 +56,7 @@ export class Wardrobe {
 	}
 	get roblox() { return this.home.env.KIT_KEY || this.home.env.PHOTO_KEY || ""; }
 	get group() { return /^\d{3,14}$/.test(this.home.env.GROUP || "") ? this.home.env.GROUP : ""; }
+	guest(code) { const g = this.home.rows("SELECT guest FROM kit_posts WHERE code = ?", code)[0]?.guest; return g ? JSON.parse(g) : null; } // who was signed in when it was sent
 	find(code) { const [k] = CODE.test(code) ? this.home.rows("SELECT * FROM kits WHERE code = ?", code) : []; if (!k) throw new Refused("There's no request with that code.", 404); return k; }
 
 	// counts what comes from one address (kept as a fingerprint, for a day at most). true = too many
@@ -75,36 +77,41 @@ export class Wardrobe {
 			if (post && !code) return this.ask(request, await data(MOST_BODY));
 			if (post || !code) throw new Refused("not found", 404);
 			if (await this.often(request, "look", 200, 3600e3)) throw new Refused("Too many tries. Come back in an hour.", 429);
-			const k = this.find(code); return { code: k.code, kind: k.kind, team: k.team, state: k.state, word: k.word, recipe: JSON.parse(k.recipe), pics: this.home.rows("SELECT name, data FROM kit_pics WHERE code = ? ORDER BY n", code) };
+			const k = this.find(code), by = this.guest(code); return { code: k.code, kind: k.kind, team: k.team, state: k.state, word: k.word, by: by?.name || "", recipe: JSON.parse(k.recipe), pics: this.home.rows("SELECT name, data FROM kit_pics WHERE code = ? ORDER BY n", code) };
 		}
 		// the desk (index.js has checked the password)
-		if (!code) return { roblox: !!(this.roblox && this.group), kits: this.home.rows("SELECT code, kind, team, who, discord, note, state, word, ids, at FROM kits ORDER BY state IN ('new', 'talk') DESC, at DESC LIMIT 200").map(k => ({ ...k, ids: (({ team = [], libero = [] }) => [...team, ...libero])(JSON.parse(k.ids)), sheet: this.inSheet(k.team) })) };
+		if (!code) return { roblox: !!(this.roblox && this.group), kits: this.home.rows("SELECT code, kind, team, who, discord, note, state, word, ids, at FROM kits ORDER BY state IN ('new', 'talk') DESC, at DESC LIMIT 200").map(k => ({ ...k, ids: (({ team = [], libero = [] }) => [...team, ...libero])(JSON.parse(k.ids)), sheet: this.inSheet(k.team), guest: this.guest(k.code) })) };
 		const k = this.find(code), { sql } = this.home;
 		if (act === "op" && !post) return this.look(url.searchParams.get("id") || "");
 		if (!post) throw new Refused("not found", 404);
 		if (act === "picture") return this.upload(k, url.searchParams.get("set"), url.searchParams.get("part"), await body(PICTURE));
-		if (act === "no") { const d = await data(4e3); sql.exec("UPDATE kits SET state = 'no', word = ?, done = ? WHERE code = ?", words(d.word, 200), Date.now(), code); return {}; }
-		if (act === "talk") { sql.exec("UPDATE kits SET state = 'talk' WHERE code = ? AND state = 'new'", code); return {}; }
-		if (act === "off") { sql.exec("UPDATE kits SET state = 'new', done = 0 WHERE code = ?", code); await this.home.refresh(); return {}; }
+		if (act === "no") { const d = await data(4e3); sql.exec("UPDATE kits SET state = 'no', word = ?, done = ? WHERE code = ?", words(d.word, 200), Date.now(), code); this.home.herald.tell(); return {}; }
+		if (act === "talk") { sql.exec("UPDATE kits SET state = 'talk' WHERE code = ? AND state = 'new'", code); this.home.herald.tell(); return {}; }
+		if (act === "off") { sql.exec("UPDATE kits SET state = 'new', done = 0 WHERE code = ?", code); this.home.herald.tell(); await this.home.refresh(); return {}; }
 		if (act === "live") {
 			const d = await data(60e3), custom = k.kind === "custom", r = custom ? JSON.parse(k.recipe) : recipe(d.recipe, this.home.rows("SELECT COUNT(*) AS n FROM kit_pics WHERE code = ?", code)[0].n), right = (l, ...sizes) => Array.isArray(l) && sizes.includes(l.length) && l.every(i => Number.isSafeInteger(i) && i > 99999);
 			if (custom ? !right(d.team, 5, 7) || !right(d.libero, 0, 5, 7) : !right(d.team, 7) || !right(d.libero, r.libero ? 7 : 0)) throw new Refused("The picture ids aren't right.");
 			const ink = c => (HEX.test(c) ? c : ""), ids = { team: d.team, libero: d.libero, ink: custom ? ink(d.ink) : r.colors.ink, liberoInk: custom ? ink(d.liberoInk) : r.libero?.ink || "" };
 			sql.exec("UPDATE kits SET state = 'old' WHERE state = 'live' AND lower(team) = lower(?) AND code <> ?", k.team, code); // (a team has one kit)
-			sql.exec("UPDATE kits SET state = 'live', word = '', ids = ?, recipe = ?, done = ? WHERE code = ?", JSON.stringify(ids), JSON.stringify(r), Date.now(), code); await this.home.refresh(); return {};
+			sql.exec("UPDATE kits SET state = 'live', word = '', ids = ?, recipe = ?, done = ? WHERE code = ?", JSON.stringify(ids), JSON.stringify(r), Date.now(), code); this.home.herald.tell(); await this.home.refresh(); return {};
 		}
 		throw new Refused("not found", 404);
 	}
 
+	// what nobody wears and nobody works on goes after 60 days, with everything about who sent it (the privacy notice says so). Every hour: League.alarm
+	tidy() { for (const { code } of this.home.rows("SELECT code FROM kits WHERE state IN ('new', 'no', 'old') AND at < ?", Date.now() - OLD)) for (const t of ["kits", "kit_pics", "kit_posts"]) this.home.sql.exec(`DELETE FROM ${t} WHERE code = ?`, code); }
 	async ask(request, d) {
-		const custom = d.kind === "custom", team = words(d.team, 40), who = words(d.who, 21).replace(/^@/, ""), discord = words(d.discord, 40).replace(/^@/, ""), note = words(d.note, 200); if (team.length < 2) throw new Refused("Pick your team first."); if (!/^\w{3,20}$/.test(who)) throw new Refused("That isn't a Roblox name."); if ((custom || discord) && !/^[\w.]{2,32}(#\d{4})?$/.test(discord)) throw new Refused("That isn't a Discord name.");
+		const { doorman, herald } = this.home, guest = await doorman.who(request); if (doorman.on && !guest) throw new Refused("Sign in with Discord first.", 401);
+		const custom = d.kind === "custom", team = words(d.team, 40), who = words(d.who, 21).replace(/^@/, ""), discord = guest ? guest.name : words(d.discord, 40).replace(/^@/, ""), note = words(d.note, 200); if (team.length < 2) throw new Refused("Pick your team first."); if (!/^\w{3,20}$/.test(who)) throw new Refused("That isn't a Roblox name."); if (!guest && (custom || discord) && !/^[\w.]{2,32}(#\d{4})?$/.test(discord)) throw new Refused("That isn't a Discord name.");
 		const pics = (Array.isArray(d.pics) ? d.pics : []).slice(0, MOST_PICS).map(p => picture(p, custom)), r = custom ? wish(d.recipe) : recipe(d.recipe, pics.length), { sql } = this.home, now = Date.now();
-		for (const { code } of this.home.rows("SELECT code FROM kits WHERE state IN ('new', 'no', 'old') AND at < ?", now - OLD)) { sql.exec("DELETE FROM kits WHERE code = ?", code); sql.exec("DELETE FROM kit_pics WHERE code = ?", code); }
+		this.tidy();
 		if (this.home.rows("SELECT COUNT(*) AS n FROM kits WHERE state IN ('new', 'talk')")[0].n >= WAITING || (this.home.rows("SELECT SUM(LENGTH(data)) AS n FROM kit_pics")[0].n || 0) > ROOM) throw new Refused("There are too many requests waiting right now. Try again in a few days.", 429);
-		if (await this.often(request, "ask", A_DAY, DAY)) throw new Refused("That's enough requests for one day. Try again tomorrow.", 429);
+		if ((guest && this.home.rows("SELECT COUNT(*) AS n FROM kits k JOIN kit_posts p ON p.code = k.code WHERE k.at > ? AND p.guest LIKE ?", now - DAY, `{"id":"${guest.id}"%`)[0].n >= A_DAY) || await this.often(request, "ask", A_DAY, DAY)) throw new Refused("That's enough requests for one day. Try again tomorrow.", 429);
 		const code = [...crypto.getRandomValues(new Uint8Array(8))].map(b => LETTERS[b % 32]).join("");
 		sql.exec("INSERT INTO kits (code, team, who, note, recipe, state, word, ids, at, done, kind, discord) VALUES (?, ?, ?, ?, ?, 'new', '', '{}', ?, 0, ?, ?)", code, team, who, note, JSON.stringify(r), now, custom ? "custom" : "premade", discord);
-		pics.forEach((p, n) => sql.exec("INSERT INTO kit_pics (code, n, name, data) VALUES (?, ?, ?, ?)", code, n, p.name, p.data)); return { code };
+		pics.forEach((p, n) => sql.exec("INSERT INTO kit_pics (code, n, name, data) VALUES (?, ?, ?, ?)", code, n, p.name, p.data));
+		const shot = typeof d.shot === "string" && d.shot.length * .75 < SHOT && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]{100,}={0,2}$/.test(d.shot) ? d.shot : ""; // (only a picture for the channel: not there or not right, it's sent without)
+		sql.exec("INSERT INTO kit_posts (code, guest, shot, message, files, said) VALUES (?, ?, ?, NULL, '[]', '')", code, guest ? JSON.stringify(guest) : "", custom ? "" : shot); herald.tell(); return { code };
 	}
 
 	// ---- Roblox
