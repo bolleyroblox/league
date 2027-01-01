@@ -601,13 +601,527 @@ Object.assign(Kit.DESIGNS, (() => {
     }, shorts: stripe(22) },
   };
 })());
+// The drawing hand behind the brands' shirts (brands.js, teamwear.js): bands, blades, side panels, paint pixel by pixel. They are added to Kit.tools.
+// Where things are on the pictures: macora.js, at the top. On a shoulder seen from above the front is below; a sleeve's top (the square over its first side)
+// has the arm's outside on the left for ra and on the right for la. Both tops are drawn 2.1 times as deep as they are wide.
+Object.assign(Kit.tools, (() => {
+  const { hash, noise, smooth, clamp, lerp, glass, deep, pale, mix, light, contrast, sheet, box, wave, outer, canvas, TAU } = Kit.tools, F = 120.3, B = 470.8, SIDES = [295.4, 646], TOP = 278.6;
+  const arm = part => part !== "torso", end = part => (part.length === 3 ? 642 : 410), out = (S, part) => x => Math.cos(((x - outer(part)) / S.per) * TAU), ahead = S => x => Math.cos(((x - S.front) / S.per) * TAU); // (1 on the arm's outside; 1 on the front)
+  const shape = (ctx, color, pts) => { ctx.fillStyle = color; ctx.beginPath(); pts.forEach(([x, y], i) => ctx[i ? "lineTo" : "moveTo"](x, y)); ctx.closePath(); ctx.fill(); };
+  const both = (ctx, mid, draw) => { for (const m of [1, -1]) { ctx.save(); ctx.translate(mid, 0); ctx.scale(m, 1); draw(m); ctx.restore(); } }; // the same on the left and on the right
+  const round = (ctx, S, draw) => { for (const r of [-S.per, 0, S.per]) { ctx.save(); ctx.translate(r, 0); draw(); ctx.restore(); } }; // what goes on over the picture's edge
+  const stripe = (width, key = "second") => (ctx, S, c, part) => box(ctx, c[key], outer(part) - width / 2, 236, width, 150);
+  const tone = (c, t = .14) => (contrast(c.main, c.second) < 1.12 ? (light(c.main) < .3 ? pale(c.main, t) : deep(c.main, t)) : c.second); // (somebody picks the same colour twice: the pattern still shows)
+  // a band along a bent line, its width running through ws. rough: torn edges
+  const ribbon = (ctx, color, pts, ws, rough = 0, seed = 1) => {
+    const n = rough ? 90 : 48, P = [pts[0], ...pts, pts.at(-1)], m = pts.length - 1, at = t => { const k = Math.min(m - 1, Math.floor(t * m)), f = t * m - k, [a, b, c, d] = [P[k], P[k + 1], P[k + 2], P[k + 3]]; return [0, 1].map(i => .5 * (2 * b[i] + (c[i] - a[i]) * f + (2 * a[i] - 5 * b[i] + 4 * c[i] - d[i]) * f * f + (3 * b[i] - a[i] - 3 * c[i] + d[i]) * f ** 3)); }, L = [], R = [];
+    for (let i = 0; i <= n; i++) { const t = i / n, p = at(t), q = at(Math.min(1, t + .01)), o = at(Math.max(0, t - .01)), dx = q[0] - o[0], dy = q[1] - o[1], l = Math.hypot(dx, dy) || 1, k = t * (ws.length - 1), j = Math.min(ws.length - 2, Math.floor(k)), w = lerp(ws[j], ws[j + 1], k - j) / 2, r = s => Math.max(0, w * (1 + rough * (hash(i, s, seed) - .5) * 2)); L.push([p[0] - dy / l * r(1), p[1] + dx / l * r(1)]); R.push([p[0] + dy / l * r(2), p[1] - dx / l * r(2)]); }
+    shape(ctx, color, [...L, ...R.reverse()]);
+  };
+  // a leaf's blade, cut straight at its foot: Adimar's line. From (x, y0) to (x, y1), pointed at y1
+  const blade = (ctx, color, x, y0, y1, w) => { const h = y1 - y0; ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x - w / 2, y0); ctx.lineTo(x + w / 2, y0); ctx.lineTo(x + w / 2, y0 + h * .72); ctx.quadraticCurveTo(x + w * .46, y0 + h * .9, x, y1); ctx.quadraticCurveTo(x - w * .46, y0 + h * .9, x - w / 2, y0 + h * .72); ctx.fill(); };
+  // the flanks in another colour: edge(y) = how far from the middle of the front (and the back) they begin, 117 = at the seam
+  const flanks = (ctx, color, edge, from = TOP - 4) => { for (const mid of [F, B]) both(ctx, mid, () => { ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(178, from); for (let y = from; y <= 766; y += 6) ctx.lineTo(edge(y), y); ctx.lineTo(178, 766); ctx.fill(); }); };
+  const seam = (ctx, color, edge, w, from = TOP - 4, mids = [F, B]) => { ctx.strokeStyle = color; ctx.lineWidth = w; for (const mid of mids) both(ctx, mid, () => { ctx.beginPath(); for (let y = from; y <= 766; y += 6) ctx.lineTo(edge(y), y); ctx.stroke(); }); };
+  const rgb = q => [1, 3, 5].map(i => parseInt(q.slice(i, i + 2), 16));
+  // pixel by pixel: paint(x, y) -> [r, g, b, how much of it], on the piece from x0 to x1 and y0 to y1
+  const pixels = (ctx, [x0, y0, x1, y1], paint, k = 2) => { const w = Math.ceil((x1 - x0) / k), h = Math.ceil((y1 - y0) / k), m = canvas(w, h), x = m.getContext("2d"), d = x.createImageData(w, h); for (let j = 0, o = 0; j < h; j++) for (let i = 0; i < w; i++, o += 4) { const p = paint(x0 + i * k, y0 + j * k); d.data[o] = p[0]; d.data[o + 1] = p[1]; d.data[o + 2] = p[2]; d.data[o + 3] = p[3] * 255; } x.putImageData(d, 0, 0); ctx.imageSmoothingQuality = "high"; ctx.drawImage(m, x0, y0, w * k, h * k); };
+  const blend = (a, b, t) => [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * t);
+  // paint that was poured and pulled: 0 .. 1, the same lines lie close where it was pulled
+  const poured = (x, y, s, n = 999) => { const u = x / 84, v = y / 150, a = noise(u * 1.1 + 3, v * 1.3, n, s), b = noise(u * 1.3 + 9, v * 1.1 + 4, n, s + 1); return noise(u * .9 + 2.3 * a, v * 1.5 + 2.1 * b, n, s + 2); };
+  // a net of triangles whose corners are a little off: draw(three corners, a number 0 .. 1 of its own)
+  const facets = (S, nx, y0, rows, tall, seed, draw) => { const d = S.per / nx, P = (i, j) => { const m = ((i % nx) + nx) % nx; return [S.x0 + (i + (j % 2 ? .5 : 0) + .55 * (hash(m, j, seed) - .5)) * d, y0 + (j + .55 * (hash(m, j, seed + 1) - .5)) * d * tall]; }; for (let j = 0; j < rows; j++) for (let i = -1; i <= nx; i++) { const m = ((i % nx) + nx) % nx, odd = j % 2, A = P(i, j), C = P(i + 1, j), L = P(i + odd, j + 1), N = P(i + odd + 1, j + 1); draw([A, C, L], hash(m, j, seed + 2)); draw([C, N, L], hash(m, j, seed + 3)); } };
+  const centre = t => [(t[0][0] + t[1][0] + t[2][0]) / 3, (t[0][1] + t[1][1] + t[2][1]) / 3];
+  return { F, B, SIDES, TOP, arm, end, out, ahead, shape, both, round, stripe, tone, ribbon, blade, flanks, seam, rgb, pixels, blend, poured, facets, centre };
+})());
+// The other made-up brands' shirts (2027-01-01, the user: "lets add more brands into the jersey maker", "u sure these are based on the real thing?"): each is
+// drawn after a real shirt of its real brand (named over it), with our own hand: other proportions, no crests, no copied pictures. At the end: Bolley's own.
+// Every pattern works in any colours. The tools are in hand.js, where things are on the pictures at the top of macora.js.
+Object.assign(Kit.DESIGNS, (() => {
+  const { hash, noise, smooth, clamp, lerp, glass, deep, pale, mix, light, contrast, sheet, box, wave, outer, canvas, TAU, F, B, SIDES, TOP, arm, end, out, ahead, shape, both, round, stripe, tone, ribbon, blade, flanks, seam, rgb, pixels, blend, poured, facets, centre } = Kit.tools;
+
+  return {
+    // ---- ERRELA, after Errea's
+    // Curtis, a team shirt: dark flanks, and two lines that come down from the collar and go on round the sleeve
+    levante: { cut: { collar: "second", cuff: "main" }, shirt(ctx, S, c, part) {
+      if (arm(part)) { const s = out(S, part); for (const [d, w] of [[0, 7], [12, 3]]) { ctx.strokeStyle = c.trim; ctx.lineWidth = w; wave(ctx, S.w, x => 326 + d + 15 * s(x)); } return; }
+      for (const x of SIDES) { ctx.fillStyle = c.second; ctx.beginPath(); ctx.moveTo(x - 9, TOP - 4); ctx.bezierCurveTo(x - 12, 430, x - 64, 500, x - 34, 764); ctx.lineTo(x + 34, 764); ctx.bezierCurveTo(x + 64, 500, x + 12, 430, x + 9, TOP - 4); ctx.fill(); }
+      both(ctx, F, () => { ctx.strokeStyle = c.trim; for (const [d, w] of [[0, 7], [12, 3]]) { ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(44, 268 + d); ctx.quadraticCurveTo(78, 330 + d, 124, 352 + d); ctx.stroke(); } });
+    }, shorts(ctx, S, c, part) { const o = outer(part); ctx.fillStyle = c.trim; ctx.beginPath(); ctx.moveTo(o - 2, 236); ctx.bezierCurveTo(o + 4, 300, o - 10, 340, o - 34, 384); ctx.lineTo(o - 22, 384); ctx.bezierCurveTo(o + 2, 340, o + 12, 300, o + 6, 236); ctx.fill(); } },
+
+    // Trentino's light blue one of 2025/26: the firs of the valley, tone on tone
+    pineta: { cut: { collar: "trim", cuff: "trim" }, shirt(ctx, S, c, part) {
+      const a = arm(part), to = a ? end(part) : 764, rows = a ? [[.45, to - 46, 62, 15], [1, to - 14, 50, 19]] : [[.28, 600, 190, 9], [.52, 664, 168, 11], [.78, 716, 140, 13], [1, 764, 112, 16]];
+      const fir = (x, y, h) => { ctx.beginPath(); ctx.moveTo(x, y - h); for (const m of [1, -1]) { const pts = []; for (let i = 1; i <= 6; i++) { const t = i / 6, w = h * .24 * t ** .8; pts.push([x + m * w, y - h + h * .92 * t], [x + m * w * .52, y - h + h * .92 * t - h * .035]); } (m > 0 ? pts : pts.reverse()).forEach(p => ctx.lineTo(...p)); if (m > 0) { ctx.lineTo(x + h * .03, y - h * .1); ctx.lineTo(x + h * .03, y); ctx.lineTo(x - h * .03, y); ctx.lineTo(x - h * .03, y - h * .1); } } ctx.closePath(); ctx.fill(); };
+      rows.forEach(([k, y, h, n], r) => { ctx.fillStyle = mix(c.main, tone(c), k); ctx.fillRect(0, y - h * .16, S.w, 400); round(ctx, S, () => { for (let i = 0; i < n; i++) fir(S.x0 + (i + .2 + .6 * hash(i, r, 60)) * S.per / n, y, h * (.72 + .5 * hash(i, r, 61))); }); });
+    }, shorts(ctx, S, c, part) { const o = outer(part); for (const [x, h] of [[-22, 60], [0, 92], [21, 70]]) shape(ctx, mix(c.shorts, c.main, .7), [[o + x, 386 - h], [o + x + h * .26, 388], [o + x - h * .26, 388]]); } },
+
+    // France's third shirt: fine lines that blow over one shoulder and come back at the hip
+    onda: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      const line = tone(c, .3), one = (x, i, n, y) => { x.lineWidth = .7 + 2.3 * Math.sin((i + .5) / n * Math.PI) ** 1.5; x.strokeStyle = line; wave(x, S.w, y); };
+      if (arm(part)) { const s = ahead(S); for (let i = 0; i < 20; i++) one(ctx, i, 20, x => 236 + i * 7.6 + 12 * Math.sin(x / 31 + i * .16) - 16 * s(x)); return; }
+      sheet(ctx, S, x => { for (let i = 0; i < 30; i++) one(x, i, 30, q => 250 + i * 7 + 17 * Math.sin((q - 40) / 34 + i * .13) + (q - 20) * .5); }, x => { const g = x.createLinearGradient(3, 0, 237, 0); g.addColorStop(0, "#000"); g.addColorStop(.42, "rgba(0,0,0,.85)"); g.addColorStop(.85, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, 237, 800); });
+      sheet(ctx, S, x => { for (let i = 0; i < 26; i++) one(x, i, 26, q => 560 + i * 7.4 + 15 * Math.sin(q / 36 + i * .15) - (q - 130) * .55); }, x => { const g = x.createLinearGradient(96, 0, 400, 0); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(.5, "#000"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, S.w, 800); });
+    }, shorts(ctx, S, c, part) { const o = outer(part); ctx.save(); ctx.beginPath(); ctx.rect(o - 30, 236, 60, 150); ctx.clip(); ctx.strokeStyle = tone(c, .3); for (let i = 0; i < 12; i++) { ctx.lineWidth = .7 + 1.9 * (i / 12); wave(ctx, S.w, x => 272 + i * 9.4 + 7 * Math.sin(x / 16 + i * .2)); } ctx.restore(); } },
+
+    // France 2026: painted like the Impressionists did, stroke next to stroke
+    pennello: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      const a = arm(part), q = tone(c, .3), tones = [deep(c.main, .35), mix(c.main, q, .3), mix(c.main, q, .55), q, pale(q, .28)], n = a ? 420 : 1150, top = a ? 232 : 270, tall = (a ? end(part) : 760) - top; ctx.lineCap = "round";
+      for (let i = 0; i < n; i++) { const x = S.x0 + hash(i, 1, 101) * S.per, y = top + hash(i, 2, 101) * tall, f = ahead(S)(x), warm = noise(((x - S.x0) / S.per) * 6, y / 95, 6, 102), k = hash(i, 3, 101) * .55 + noise(((x - S.x0) / S.per) * 9, y / 46, 9, 103) * .7, color = warm > .62 && Math.abs(f) < .96 && hash(i, 4, 101) > .35 ? mix(c.trim, c.main, .2 + .4 * hash(i, 5, 101)) : tones[Math.min(4, Math.floor(k * 4.3))], l = 15 + 26 * hash(i, 6, 101), t = .42 * Math.sin(x / 52 + y / 74) + .5 * (hash(i, 7, 101) - .5);
+        for (let h = -3; h <= 3; h++) { if (hash(i, h + 9, 104) < .14) continue; ctx.strokeStyle = glass(color, .5 + .4 * hash(i, h + 9, 105)); ctx.lineWidth = 1 + 1.1 * hash(i, h + 9, 106); const dx = Math.cos(t), dy = Math.sin(t), ox = -dy * h * 1.7, oy = dx * h * 1.7, e = l * (.75 + .5 * hash(i, h + 9, 107)); for (const r of x < 60 ? [0, S.per] : x > S.per - 60 ? [0, -S.per] : [0]) { ctx.beginPath(); ctx.moveTo(x + r + ox - dx * e / 2, y + oy - dy * e / 2); ctx.quadraticCurveTo(x + r + ox + dy * 4, y + oy - dx * 4, x + r + ox + dx * e / 2, y + oy + dy * e / 2); ctx.stroke(); } } }
+      if (!a) for (const x of SIDES) box(ctx, c.trim, x - 2, TOP, 4, 480);
+    }, shorts: stripe(7, "trim") },
+
+    // ---- MIZORA, after Mizuno's
+    // Japan's women 2026: see-through bands like flames, one over the other, and a fine line over the chest
+    homura: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      const a = arm(part), q = tone(c, .3), band = (x, y, l, w, t, k) => { const dx = Math.cos(t), dy = -Math.sin(t), g = ctx.createLinearGradient(x, y, x + dx * l, y + dy * l); g.addColorStop(0, glass(q, 0)); g.addColorStop(.3, glass(q, k)); g.addColorStop(.75, glass(q, k * .8)); g.addColorStop(1, glass(q, .04)); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx * l, y + dy * l); ctx.lineTo(x + dx * l + w * .5, y + dy * l + w * .95); ctx.lineTo(x + w, y + w * .25); ctx.fill(); };
+      const T = 1.02, list = a ? [[-20, 420, 230, 46, T, .6], [70, 430, 210, 30, T, .45], [150, 430, 240, 56, T, .55], [250, 430, 220, 40, T, .6], [330, 430, 230, 52, T, .5], [60, 300, 150, 40, -.8, .3], [260, 290, 150, 44, -.8, .35]] : [[-60, 700, 420, 74, T, .55], [10, 770, 470, 60, T, .7], [84, 776, 380, 92, T, .5], [168, 770, 330, 48, T, .7], [-20, 560, 300, 54, T, .45], [20, 400, 230, 66, -.72, .34], [120, 300, 240, 50, -.72, .4], [-40, 560, 260, 60, -.72, .3], [250, 776, 420, 70, T, .5], [330, 770, 400, 46, T, .6], [400, 776, 430, 84, T, .42], [480, 770, 380, 54, T, .5], [560, 776, 420, 76, T, .55], [380, 420, 240, 60, -.72, .28], [520, 330, 220, 52, -.72, .3]];
+      round(ctx, S, () => { for (const b of list) band(...b); });
+      if (!a) { ctx.strokeStyle = c.trim; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(-4, 344); ctx.lineTo(28, 338); ctx.lineTo(88, 296); ctx.stroke(); }
+    }, shorts(ctx, S, c, part) { const o = outer(part); for (const [x, k] of [[-30, .5], [-4, .8], [20, .6]]) shape(ctx, glass(tone(c, .3), k), [[o + x - 24, 388], [o + x + 16, 262], [o + x + 30, 262], [o + x + 6, 388]]); } },
+
+    // the Netherlands': a wire net, tone on tone, that gets closer towards one hip, and dark flanks
+    kumo: { cut: { collar: "second", cuff: "main" }, shirt(ctx, S, c, part) {
+      const a = arm(part), line = light(c.main) > .08 ? mix(c.main, "#7a0410", .5) : pale(c.main, .26), near = (x, y) => (a ? smooth(150, 20, Math.hypot(x - S.front, (y - 300) * 1.2)) * .7 : smooth(250, 40, Math.hypot((x - 176) * 1.25, y - 610)) + .55 * smooth(190, 20, Math.hypot(x - 600, y - 640))); ctx.lineJoin = "round";
+      for (const [nx, rows, seed, w] of a ? [[13, 9, 110, 1.3]] : [[15, 11, 110, 1.9], [23, 16, 116, 1.1]]) facets(S, nx, a ? 226 : 300, rows, .86, seed, (t, k) => { const [x, y] = centre(t), v = near(x, y) * (.55 + .6 * k); if (v < .1) return; if (k > .8) shape(ctx, glass(line, .34 * v), t); ctx.strokeStyle = glass(line, Math.min(1, v * 1.25)); ctx.lineWidth = w; ctx.beginPath(); t.forEach(([p, q], i) => ctx[i ? "lineTo" : "moveTo"](p, q)); ctx.closePath(); ctx.stroke(); });
+      if (!a) { const edge = y => 117 - 15 * smooth(300, 560, y); flanks(ctx, c.second, edge); seam(ctx, c.trim, edge, 2); }
+    }, shorts(ctx, S, c, part) { const o = outer(part); box(ctx, c.main, o - 15, 236, 30, 150); } },
+
+    // ---- ADIMAR, after adidas'
+    // China 2026: dark flanks, and out of them golden blades that cut into the front
+    drache: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      const cutIn = (x0, y0, x1, y1, w) => { const g = ctx.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, c.second); g.addColorStop(.5, c.second); g.addColorStop(1, glass(c.second, 0)); shape(ctx, g, [[x0, y0 - w / 2], [lerp(x0, x1, .55), lerp(y0, y1, .5) - w * .34], [x1, y1], [lerp(x0, x1, .55), lerp(y0, y1, .5) + w * .3], [x0, y0 + w / 2]]); };
+      if (arm(part)) { const o = outer(part), to = end(part) - 20; ctx.fillStyle = deep(c.main, .2); ctx.fillRect(0, to - 44, S.w, 90); round(ctx, S, () => { for (const m of [1, -1]) for (let i = 0; i < 4; i++) cutIn(o + m * 2, to - 6 - i * 13, o + m * (92 - i * 15), to - 18 - i * 15, 15 - i * 2); }); return; }
+      const edge = y => (y < 560 ? lerp(104, 78, smooth(300, 560, y)) : lerp(78, 92, smooth(560, 742, y))); flanks(ctx, deep(c.main, .22), edge, 330);
+      for (const mid of [F, B]) both(ctx, mid, () => {
+        for (let i = 0; i < 7; i++) { const y = 762 - i * 23, l = [88, 66, 78, 48, 58, 34, 26][i]; cutIn(182, y + 10, 128 - l * (mid === B ? .5 : 1), y - 22, 50 - i * 5); } for (const [y, l, w] of [[588, 54, 17], [548, 34, 11], [512, 46, 12], [470, 26, 8], [436, 32, 7]]) cutIn(edge(y) + 1, y, edge(y) + l, y - l * .95, w);
+        const line = []; for (let y = 400; y <= 690; y += 29) line.push([edge(y), y]); ribbon(ctx, c.second, line, [0, 4, 6, 7, 5, 0]); ctx.strokeStyle = c.second; ctx.lineWidth = 4; if (mid === F) { ctx.beginPath(); ctx.moveTo(46, 284); ctx.lineTo(98, 322); ctx.stroke(); } });
+    }, shorts(ctx, S, c, part) { const o = outer(part); for (let i = 0; i < 4; i++) ribbon(ctx, c.second, [[o - 30 + i * 8, 388 - i * 4], [o - 6 + i * 6, 356 - i * 22], [o + 34 - i * 2, 330 - i * 26]], [15, 10, 0]); } },
+
+    // their custom volleyball shirt: the lower half in another colour, and a slanted edge that breaks up into dots
+    raster: { cut: { collar: "second", cuff: "main" }, shirt(ctx, S, c, part) {
+      if (arm(part)) return; ctx.save(); ctx.beginPath(); ctx.rect(3.6, 270, 233.4, 500); ctx.clip(); const edge = x => 560 - (x - F) * .46; shape(ctx, c.second, [[0, edge(0) + 66], [240, edge(240) + 66], [240, 770], [0, 770]]);
+      ctx.fillStyle = c.second; ctx.beginPath(); for (let y = 380; y < 742; y += 3.1) for (let x = 2; x < 240; x += 3.1) { const t = (y - edge(x)) / 66, i = Math.round(x / 3.1), j = Math.round(y / 3.1); if (t > 1.05 || t < -1.25) continue; const p = .5 + t * .46 + .5 * (noise(x / 17, y / 15, 999, 120) - .5); if (hash(i, j, 121) < p * p) { const r = .9 + 1.5 * clamp(p, 0, 1) * hash(i, j, 122); ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); } } ctx.fill(); ctx.restore();
+    }, shorts: stripe(9) },
+
+    // Tabela, a team shirt: plain, with the three blades on the sleeves and a fine line down each side
+    linie: { cut: { collar: "trim", cuff: "main", thin: true }, shirt(ctx, S, c, part) {
+      if (arm(part)) { const o = outer(part), to = end(part) - 30; for (const i of [-1, 0, 1]) { box(ctx, c.second, 0, 122.8 + i * 30 - 10.5, 118, 21); blade(ctx, c.second, o + (part[0] === "r" ? 1 : -1) * i * 14.3, 230, to - (i + 1) * 17, 10); } return; }
+      for (const i of [-1, 0, 1]) box(ctx, c.second, 0, 158 + i * 31.3 - 11, 245, 22); seam(ctx, c.second, y => 112 - 9 * smooth(330, 520, y) + 15 * smooth(600, 742, y), 3.4, 322); for (const mid of [F, B]) both(ctx, mid, () => shape(ctx, c.second, [[118, 676], [118, 744], [104, 744]]));
+    }, shorts(ctx, S, c, part) { const o = outer(part); for (const i of [-1, 0, 1]) blade(ctx, c.second, o + i * 14.3, 236, 366 - (i + 1) * 15, 10); } },
+
+    // ---- ASIKO (the name isn't picked yet), after Asics'
+    // Japan's men 2026: gusts of dots over the front panel, the sides plain
+    kaze: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      const a = arm(part), M = rgb(c.main), D = rgb(tone(c, .25)), L = rgb(c.trim), edge = y => 108 - 20 * smooth(300, 742, y);
+      const gust = (x, y, seed) => { const p = (x * .86 - y * .51) / 74, q = (x * .51 + y * .86) / 15; return noise(p + 40, q + 60, 999, seed) * .62 + noise(p * 2.3 + 20, q * 2.1 + 50, 999, seed + 1) * .38; };
+      const paint = (x, y) => { const d = gust(x, y, 130), l = gust(x + 70, y + 9, 134), dark = smooth(.5, .56, d), bright = smooth(.57, .74, l), dot = (Math.round(x / 2) + Math.round(y / 2)) % 2 === 0 ? 1 : bright > .75 ? .75 : 0; const f = ahead(S)(x) > 0, u = Math.abs(x - (f ? F : B)), calm = smooth(f ? 40 : 76, f ? 66 : 104, u) + smooth(f ? 512 : 520, f ? 548 : 560, y) + smooth(f ? 392 : 322, f ? 366 : 296, y); return [...blend(blend(M, D, dark), L, bright * dot * .9 * Math.min(1, calm)), 1]; };
+      if (a) { pixels(ctx, [0, 236, S.w, 300], (x, y) => { const d = smooth(.56, .62, gust(x, y, 138)) * smooth(300, 240, y); return [...D, d * .8]; }); box(ctx, c.trim, 0, end(part) - 26, S.w, 4); return; }
+      for (const [mid, k] of [[F, 1], [B, .55]]) { ctx.save(); ctx.beginPath(); for (const m of [1, -1]) for (let y = m > 0 ? 274 : 766; m > 0 ? y <= 766 : y >= 274; y += m * 12) ctx.lineTo(mid + m * edge(y), y); ctx.clip(); ctx.globalAlpha = k; pixels(ctx, [mid - 118, 274, mid + 118, 766], paint); ctx.restore(); } seam(ctx, deep(c.main, .4), edge, 1.4, 300);
+    }, shorts(ctx, S, c, part) { const o = outer(part); box(ctx, tone(c, .25), o - 13, 236, 26, 150); for (const m of [-1, 1]) box(ctx, c.trim, o + m * 14 - 1, 236, 2, 150); } },
+
+    // Japan's men 2025: bright at the shoulders, dark at the hem, and ink strokes all over it
+    sumi: { cut: { collar: "trim", cuff: "main" }, shirt(ctx, S, c, part) {
+      const a = arm(part), M = rgb(c.main), D = rgb(tone(c, .3)), K = rgb(deep(tone(c, .3), .38)), n = a ? 5 : 8, seed = a ? 146 : 140, top = a ? 232 : 272, tall = a ? 180 : 480;
+      pixels(ctx, [0, top, S.w, (a ? end(part) : 766)], (x, y) => { const u = ((x - S.x0) / S.per) * n, t = clamp((y - top) / tall, 0, 1), bend = noise(u * 1.5 + 2, y / 74, 999, seed), hair = noise(x / 52 + 9, (y + x * .2) / 2.6, 999, seed + 3) - .5, s = noise(u * .8 + bend * 2.1 + 30, y / 104 + bend * 1.3, 999, seed + 1) + hair * .17, s2 = noise(u * 1.1 + bend * 1.6 + 70, y / 84 + bend + 9, 999, seed + 5) + hair * .2; return [...blend(blend(M, D, t * .85), K, .62 * smooth(.6, .612, s) + .3 * smooth(.63, .642, s2)), 1]; }, 1.5);
+      if (a) box(ctx, c.trim, 0, end(part) - 27, S.w, 4);
+    }, shorts: stripe(6, "trim") },
+
+    // ---- NIKOVA (the name isn't picked yet), after Nike's football shirts: they show no volleyball ones
+    // Barcelona's away shirt 2026/27: fine ribs, and a colour that comes up from the hem
+    dusk: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      const a = arm(part); if (!a) { const g = ctx.createLinearGradient(0, 430, 0, 744); g.addColorStop(0, glass(c.second, 0)); g.addColorStop(.55, glass(c.second, .55)); g.addColorStop(1, c.second); ctx.fillStyle = g; ctx.fillRect(0, 430, S.w, 330); }
+      for (let x = S.x0; x < S.x0 + S.per; x += 4.4) { ctx.fillStyle = "rgba(255,255,255,.085)"; ctx.fillRect(x, a ? 236 : TOP, 1.5, 480); ctx.fillStyle = "rgba(0,0,12,.24)"; ctx.fillRect(x + 1.5, a ? 236 : TOP, 1.2, 480); }
+      if (a) { box(ctx, c.trim, 0, end(part) - 23, S.w, 2.6); return; } for (const x of SIDES) box(ctx, c.trim, x - 1.3, TOP, 2.6, 480);
+    }, shorts: stripe(4, "trim") },
+
+    // a club's home shirt: two halves, a fine line between them, the sleeves the other way round
+    halves: { cut: { collar: "trim", cuff: "trim", thin: true }, shirt(ctx, S, c, part) {
+      if (arm(part)) { if (part[0] === "r") box(ctx, c.second, 0, 0, S.w, 660); return; } box(ctx, c.second, F, 30, 174.8, 740); box(ctx, c.second, 290, 30, 180.8, 740);
+      for (const x of [F, B]) box(ctx, c.trim, x - 1.6, 30, 3.2, 740); for (let y = 284; y < 742; y += 7) box(ctx, "rgba(0,0,14,.055)", 0, y, S.w, 3);
+    }, shorts: stripe(8) },
+
+    // the same club's away shirt: splinters that fly over it
+    shard: { cut: { collar: "second", cuff: "second" }, shirt(ctx, S, c, part) {
+      const a = arm(part), n = a ? 46 : 150, top = a ? 240 : 284, tall = (a ? end(part) - 24 : 736) - top, f = ahead(S);
+      for (let i = 0; i < n; i++) { const x = S.x0 + hash(i, 1, 150) * S.per, y = top + hash(i, 2, 150) * tall, u = Math.abs(x - (f(x) > 0 ? S.front : S.back)); if (!a && u < (f(x) > 0 ? 50 : 88) && y > (f(x) > 0 ? 388 : 314) && y < 522) continue; const t = hash(i, 3, 150) * TAU, l = 5 + 13 * hash(i, 4, 150) ** 1.4, w = l * (.28 + .3 * hash(i, 5, 150)), dx = Math.cos(t), dy = Math.sin(t), P = (p, q) => [x + dx * p - dy * q, y + dy * p + dx * q], k = hash(i, 6, 150); shape(ctx, k > .9 ? c.trim : mix(c.second, c.main, k > .55 ? .55 : k > .3 ? .2 : 0), [P(-l, 0), P(-l * .2, -w), P(l, w * .2), P(l * .1, w)]); }
+    }, shorts(ctx, S, c, part) { const o = outer(part); for (let i = 0; i < 13; i++) { const x = o + (hash(i, 1, 151) - .5) * 44, y = 246 + i * 10.5, t = hash(i, 2, 151) * TAU, l = 4 + 7 * hash(i, 3, 151); shape(ctx, mix(c.second, c.shorts, .5 * hash(i, 4, 151)), [[x - l * Math.cos(t), y - l * Math.sin(t)], [x + 3 * Math.sin(t), y - 3 * Math.cos(t)], [x + l * Math.cos(t), y + l * Math.sin(t)], [x - 3 * Math.sin(t), y + 3 * Math.cos(t)]]); } } },
+
+    // ---- NINERO, after Ninesquared's shirts for Modena, 2026/27
+    // the yellow home shirt: poured marble with one bright vein, dark flanks
+    marmo: { cut: { collar: "second", cuff: "second" }, shirt(ctx, S, c, part) {
+      const a = arm(part), M = rgb(c.main), P = rgb(pale(c.main, .5)), D = rgb(deep(c.main, .2)); pixels(ctx, [0, a ? 0 : 274, S.w, a ? end(part) : 766], (x, y) => { const f = poured(x, y, a ? 164 : 160) * 9, g = Math.abs(f - Math.round(f)), wide = .5 + .5 * Math.sin(f * 2.1); return [...blend(blend(M, P, .55 * smooth(.45, 1, wide)), g < .12 ? (Math.round(f) % 2 ? P : D) : M, smooth(.12, .02, g) * .62), 1]; }, 1.5);
+      if (a) return; const vein = [[152, 270], [166, 330], [150, 396], [172, 452], [180, 520], [158, 586], [150, 640], [172, 700], [168, 770]]; ribbon(ctx, c.trim, vein, [2, 5, 3, 7, 4, 8, 4, 9, 12]); ribbon(ctx, glass(c.trim, .6), vein.map(([x, y], i) => [x - 9 - 5 * Math.sin(i * 1.7), y]), [1, 2, 1, 2.5, 1, 2, 1, 3, 2]); flanks(ctx, c.second, y => 117 - 13 * smooth(330, 600, y), 300);
+    }, shorts: stripe(10) },
+
+    // the dark away shirt: one half flows, a bright vein holds it back
+    lava: { cut: { collar: "trim", cuff: "trim" }, shirt(ctx, S, c, part) {
+      const a = arm(part), M = rgb(c.main), Q = rgb(c.second), P = rgb(pale(c.second, .32)), vein = y => 156 + 15 * Math.sin(y / 47 + .6) + 8 * Math.sin(y / 19) + 20 * smooth(470, 300, y) - 20 * smooth(540, 740, y), flow = (x, y, s) => { const f = poured(x, y, s), g = Math.abs(f * 11 - Math.round(f * 11)); return blend(blend(M, Q, smooth(.24, .58, f)), P, smooth(.14, .02, g) * smooth(.34, .6, f) * .75); };
+      if (a) { if (part[0] === "r") pixels(ctx, [0, 0, S.w, end(part)], (x, y) => [...flow(x, y, 174), .55]); return; }
+      pixels(ctx, [0, 274, 240, 766], (x, y) => [...flow(x, y, 170), smooth(1, -3, x - vein(y))], 1.5); pixels(ctx, [354, 274, 588, 766], (x, y) => [...flow(x, y, 171), .6 * smooth(-60, -116, x - (B + 117))], 2);
+      const P2 = []; for (let y = 268; y <= 770; y += 22) P2.push([vein(y), y]); ribbon(ctx, c.trim, P2, [3, 5, 3, 6, 4, 7, 5, 9, 16]); flanks(ctx, c.trim, y => 117 - 11 * smooth(330, 600, y), 300);
+    }, shorts: stripe(10, "trim") },
+
+    // the libero's: twigs up both sides of the chest
+    foglia: { cut: { collar: "trim", cuff: "trim" }, shirt(ctx, S, c, part) {
+      const a = arm(part), q = tone(c, .3), twig = (x, from, to, k, m) => { ctx.strokeStyle = glass(q, k); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, from); ctx.lineTo(x, to); ctx.stroke(); for (let y = from - 6, i = 0; y > to; y -= 12.5, i++) { const s = (i % 2 ? 1 : -1) * m, l = 13; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + s * l * .2, y - l * .85, x + s * l * .78, y - l * 1.05); ctx.quadraticCurveTo(x + s * l * .85, y - l * .2, x, y); ctx.fillStyle = glass(q, k * .3); ctx.fill(); ctx.stroke(); } };
+      if (a) { for (let i = -1; i < 18; i++) twig(S.x0 + 12 + i * 24.5, end(part) - 22, 238, .6, 1); return; }
+      for (const mid of [F, B]) both(ctx, mid, () => { [[110, .95], [86, .8], [62, .55], [38, .28]].forEach(([u, k]) => twig(u, 744, u < 60 ? (mid === B ? 540 : 520) : 282, mid === B && u < 90 ? k * .5 : k, 1)); }); flanks(ctx, c.trim, y => 117 - 9 * smooth(330, 600, y), 340);
+    }, shorts(ctx, S, c, part) { const o = outer(part); box(ctx, c.trim, o - 4, 236, 8, 150); } },
+
+    // ---- PUMARA, after Puma's
+    // the German handball team's 2026 shirt: flanks that curve in from the hem, three fine lines round the sleeves
+    costado: { cut: { collar: "second", cuff: "main", thin: true }, shirt(ctx, S, c, part) {
+      if (arm(part)) { const to = end(part) - 19; for (const [i, k] of [c.second, c.trim, pale(c.trim, .45)].entries()) box(ctx, k, 0, to - 18 + i * 6, S.w, 6); return; }
+      const edge = y => lerp(118, 74, smooth(330, 700, y) ** 1.25) + 2; flanks(ctx, c.second, edge, 300); seam(ctx, glass(c.main, .5), y => edge(y) + 5, 1.2, 340);
+    }, shorts(ctx, S, c, part) { const o = outer(part); shape(ctx, c.second, [[o - 1, 244], [o + 24, 388], [o - 24, 388], [o + 1, 244]]); } },
+
+    // Portugal's home shirt 2026: waves, tone on tone, that run out towards the hem
+    marea: { cut: { collar: "trim", cuff: "trim" }, shirt(ctx, S, c, part) {
+      const a = arm(part), q = tone(c, .2), from = a ? 242 : 284, rows = a ? 11 : 26, step = a ? 14.5 : 14.5, n = a ? 7 : 11, d = S.per / n; ctx.fillStyle = q;
+      for (let j = 0; j < rows; j++) { const k = a ? .75 : 1 - j / rows, y = from + j * step, h = 7.5 * k ** .8; if (h < .6) continue; const line = x => { const p = (((x - S.x0) / d + j * .13) % 1 + 1) % 1; return 9 * (p < .62 ? Math.sin(p / .62 * Math.PI) : -.45 * Math.sin((p - .62) / .38 * Math.PI)); }; ctx.beginPath(); for (let x = -4; x <= S.w + 4; x += 2) ctx.lineTo(x, y - line(x)); for (let x = S.w + 4; x >= -4; x -= 2) ctx.lineTo(x, y - line(x) + h * (.55 + .45 * Math.cos(((x - S.x0) / d + j * .13) * TAU))); ctx.fill(); }
+    }, shorts: stripe(8, "trim") },
+
+    // Portugal's away shirt 2026: foam that comes to a point under the number
+    espuma: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      const a = arm(part), Q = rgb(c.second), P = rgb(mix(c.second, c.main, .45)), foam = (x, y, s) => { const u = x / 30, v = y / 20, w = noise(u * .7, v * .7, 999, s), f = Math.abs(noise(u + 2.4 * w, v + 2 * w, 999, s + 1) - .5) * 2, g = Math.abs(noise(u * 2.3 + w, v * 2.5, 999, s + 2) - .5) * 2; return clamp(1.25 - (f * .75 + g * .55) * 1.9, 0, 1); };
+      const mask = a ? (x, y) => smooth(372, 300, y) : (x, y) => { const f = ahead(S)(x), u = Math.abs(x - (f > 0 ? S.front : S.back)), tip = f > 0 ? 640 : 560; return smooth(0, 16, tip - u * 1.12 - y) * (f > 0 ? 1 : .55); };
+      pixels(ctx, [0, a ? 0 : 274, S.w, a ? end(part) : 766], (x, y) => { const k = foam(x, y, a ? 184 : 180), m = mask(x, y); return [...blend(P, Q, smooth(.35, .8, k)), m * smooth(.12, .5, k) * .95]; }, 1.5);
+    }, shorts(ctx, S, c, part) { const o = outer(part); for (let i = 0; i < 44; i++) { ctx.fillStyle = glass(c.second, .35 + .5 * hash(i, 1, 185)); ctx.beginPath(); ctx.ellipse(o + (hash(i, 2, 185) - .5) * 42, 242 + hash(i, 3, 185) * 138, 3 + 6 * hash(i, 4, 185), 1.5 + 3 * hash(i, 5, 185), -.5, 0, TAU); ctx.fill(); } } },
+
+    // ---- LI-VERO, after Li-Ning's shirts for China's table tennis team, 2026
+    // the sea blue one: a waisted front panel that turns from deep to shallow water, facet by facet
+    hai: { cut: { collar: "second", cuff: "main" }, shirt(ctx, S, c, part) {
+      if (arm(part)) { const s = out(S, part), Q = rgb(c.second); pixels(ctx, [0, 0, S.w, end(part)], (x, y) => [...Q, y < 236 ? 0 : .75 * smooth(.35, 1, s(x)) * smooth(236, 330, y)]); return; }
+      const edge = y => 108 - 30 * smooth(290, 430, y) + 4 * smooth(430, 540, y) - 26 * smooth(560, 742, y); flanks(ctx, deep(c.main, .32), edge); ctx.save(); ctx.beginPath(); for (const m of [1, -1]) for (let y = m > 0 ? 274 : 766; m > 0 ? y <= 766 : y >= 274; y += m * 8) ctx.lineTo(F + m * edge(y), y); ctx.clip();
+      facets(S, 30, 470, 15, .86, 190, (t, k) => { const y = centre(t)[1], v = clamp((y - 500) / 150 + (k - .5) * .7, 0, 1); if (v > 0) { const color = mix(c.main, c.second, v); shape(ctx, color, t); ctx.strokeStyle = color; ctx.lineWidth = .8; ctx.stroke(); } }); box(ctx, c.second, 0, 690, 240, 80); ctx.restore();
+      for (const [w, k] of [[9, .18], [5, .35], [2.4, 1]]) seam(ctx, glass(pale(c.second, .3), k), edge, w, 284, [F]); ctx.strokeStyle = c.trim; ctx.lineWidth = 2; ctx.lineJoin = "miter"; for (const [x, y, t] of [[52, 420, -1.57], [178, 372, -1.2], [194, 430, 0], [60, 486, 3.1], [170, 510, .1], [84, 540, .8], [190, 548, -1.57]]) { ctx.save(); ctx.translate(x, y); ctx.rotate(t); ctx.beginPath(); ctx.moveTo(-9, -5.5); ctx.lineTo(9, 0); ctx.lineTo(-9, 5.5); ctx.stroke(); ctx.restore(); }
+    }, shorts(ctx, S, c, part) { const o = outer(part); shape(ctx, c.second, [[o - 2, 262], [o + 2, 262], [o + 26, 388], [o - 26, 388]]); } },
+
+    // the porcelain green one: speckled cloth, and fine lines that bend over one shoulder like the edge of a mountain
+    ci: { cut: { collar: "trim", cuff: "main", thin: true }, shirt(ctx, S, c, part) {
+      const a = arm(part), top = a ? 236 : 276, tall = (a ? end(part) : 744) - top, n = a ? 620 : 1900; for (let i = 0; i < n; i++) { const x = S.x0 + hash(i, 1, 200) * S.per, y = top + hash(i, 2, 200) * tall, l = 6 + 20 * hash(i, 3, 200), up = hash(i, 4, 200) > .42; ctx.fillStyle = glass(up ? pale(c.main, .55) : tone(c, .25), .22 + .3 * hash(i, 5, 200)); ctx.beginPath(); ctx.ellipse(x, y, l / 2, .9 + 1.1 * hash(i, 6, 200), (hash(i, 7, 200) - .5) * .25, 0, TAU); ctx.fill(); }
+      const lines = pts => { ctx.strokeStyle = glass(pale(c.main, .72), .85); ctx.lineWidth = 1.3; ctx.lineJoin = "miter"; for (let i = 0; i < 9; i++) { ctx.beginPath(); pts.forEach(([x, y, p, q], k) => ctx[k ? "lineTo" : "moveTo"](x + p * i * 5, y + q * i * 5)); ctx.stroke(); } };
+      if (a) { if (part[0] === "l") lines([[112, 236, 1, 0], [150, 290, 1, -.4], [230, 300, .6, -1], [262, 352, 1, -.2], [330, 360, .5, -1]]); return; } lines([[240, 300, 0, 1], [214, 300, -.35, 1], [184, 342, -1, .35], [186, 388, -.9, .5], [214, 428, -.4, 1], [240, 428, 0, 1]]);
+      seam(ctx, c.trim, y => 109 - 6 * smooth(380, 520, y) + 4 * smooth(600, 742, y), 2, 470);
+    }, shorts: stripe(4, "trim") },
+
+    // the London one: a harlequin's diamonds on one side, and cut roses on them
+    meigui: { cut: { collar: "second", cuff: "main", thin: true }, shirt(ctx, S, c, part) {
+      const A = tone(c, .28), up = mix(c.main, pale(c.main, .5), .55), rose = (x, y, r, turn) => { ctx.lineJoin = "round"; for (let k = 0; k < 8; k++) { const q = r * (1 - k * .118), pts = []; for (let i = 0; i < 5; i++) { const t = turn + k * .46 + i / 5 * TAU, w = q * (i % 2 ? .93 : 1.04); pts.push([x + Math.cos(t) * w, y + Math.sin(t) * w]); } shape(ctx, k % 2 ? up : A, pts); ctx.strokeStyle = k % 3 === 1 ? c.trim : glass(deep(A, .35), .7); ctx.lineWidth = k % 3 === 1 ? 1.7 : 1; ctx.stroke(); } }, diamonds = (x0, x1, y0, y1, keep) => { const w = 29.2, h = 44; for (let j = 0, y = y0; y < y1 + h; j++, y += h / 2) for (let x = x0 + (j % 2 ? w / 2 : 0); x < x1 + w; x += w) { const k = keep(x, y); if (hash(Math.round(x), j, 210) > k) continue; shape(ctx, j % 2 ? up : A, [[x, y - h / 2], [x + w / 2, y], [x, y + h / 2], [x - w / 2, y]]); } };
+      if (arm(part)) { if (part[0] === "l") { diamonds(S.x0, S.w, 236, end(part), (x, y) => 1.1 - .2 * hash(Math.round(x), Math.round(y), 211)); rose(200, 300, 34, .3); } else box(ctx, glass(A, .0), 0, 0, 1, 1); return; }
+      diamonds(3.6 + 29.2 * 4, 354, 282, 744, (x, y) => smooth(128, 172, x + 10 * Math.sin(y / 40))); ctx.save(); ctx.beginPath(); ctx.rect(354, 274, 117, 480); ctx.clip(); diamonds(354, 470, 282, 744, x => smooth(440, 370, x)); ctx.restore(); rose(204, 566, 40, .2); rose(186, 676, 26, 1.1); rose(214, 330, 20, .7);
+    }, shorts(ctx, S, c, part) { const o = outer(part); if (part[0] === "l") for (let j = 0; j < 7; j++) for (const m of [-1, 0, 1]) shape(ctx, (j + m) % 2 ? mix(c.shorts, pale(c.main, .5), .5) : tone(c, .28), [[o + m * 15, 246 + j * 20 - 11], [o + m * 15 + 7.5, 246 + j * 20], [o + m * 15, 246 + j * 20 + 11], [o + m * 15 - 7.5, 246 + j * 20]]); else box(ctx, c.trim, o - 1.5, 236, 3, 150); } },
+
+    // ---- BOLLEY: our own, after nobody
+    garra: { cut: { collar: "main", cuff: "second" }, shirt(ctx, S, c, part) {
+      const slash = (pts, w, seed) => { ribbon(ctx, c.second, pts, [0, w, w * 1.15, w * .8, 0], .22, seed); ribbon(ctx, c.trim, pts.map(([x, y]) => [x + w * .16, y]), [0, w * .1, w * .34, w * .1, 0], .5, seed + 9); };
+      if (arm(part)) { const o = outer(part), m = part[0] === "r" ? 1 : -1; round(ctx, S, () => { for (const i of [0, 1, 2]) slash([[o + m * (44 - i * 30), 250 + i * 8], [o + m * (26 - i * 30), 296 + i * 8], [o + m * (4 - i * 30), 340 + i * 8], [o - m * (16 + i * 30), 384 + i * 4]], 11, 20 + i); }); return; }
+      round(ctx, S, () => { for (const i of [0, 1, 2]) { const d = (i - 1) * 54, l = i === 1 ? 0 : 26; slash([[262 + d, 420 + l], [222 + d, 506 + l * .5], [164 + d, 592], [102 + d, 668 - l * .5], [54 + d, 728 - l]], 28, 30 + i); } });
+    }, shorts(ctx, S, c, part) { const o = outer(part); for (const i of [-1, 0, 1]) ribbon(ctx, c.second, [[o + 20 + i * 15, 282], [o + 4 + i * 15, 326], [o - 18 + i * 15, 374]], [0, 9, 0], .25, 50 + i); } },
+
+    nove: { cut: { collar: "trim", cuff: "second" }, shirt(ctx, S, c, part) {
+      if (arm(part)) { const o = outer(part), to = end(part) - 20; for (const i of [-1, 0, 1]) { const h = [64, 40, 64][i + 1]; box(ctx, c.second, o + i * 20 - 7, to - h, 14, h); ctx.fillStyle = c.trim; ctx.beginPath(); ctx.arc(o + i * 20, to - h - 12, 6, 0, TAU); ctx.fill(); } return; }
+      const H = [286, 214, 156, 112, 86, 112, 156, 214, 286], w = 25.96; for (const [mid, k] of [[F, 1], [B, .62]]) H.forEach((h, i) => { const x = mid + (i - 4) * w, t = 742 - h * k; ctx.fillStyle = mix(c.second, c.main, .1 + .13 * Math.abs(i - 4) * .5); ctx.fillRect(x - 9, t, 18, h * k + 30); ctx.fillStyle = c.trim; ctx.beginPath(); ctx.arc(x, t - 15, 7.5, 0, TAU); ctx.fill(); });
+      for (const x of SIDES) for (const i of [-2, -1, 0, 1, 2]) { const h = 286 - 36 * (2 - Math.abs(i)); box(ctx, mix(c.second, c.main, .3), x + i * 23.4 - 8.5, 742 - h * .8, 17, h * .8 + 30); }
+    }, shorts(ctx, S, c, part) { const o = outer(part); for (const i of [-1, 0, 1]) { const h = [84, 56, 84][i + 1]; box(ctx, c.main, o + i * 18 - 6, 388 - h, 12, h); ctx.fillStyle = c.trim; ctx.beginPath(); ctx.arc(o + i * 18, 388 - h - 11, 5, 0, TAU); ctx.fill(); } } },
+
+    griglia: { cut: { collar: "second", cuff: "second" }, shirt(ctx, S, c, part) {
+      const a = arm(part), n = a ? 15 : 24, d = S.per / n, to = a ? end(part) - 20 : 744, rows = a ? 5 : 9, f = ahead(S);
+      for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const x = S.x0 + i * d, y = to - (j + 1) * d, t = j / rows + (a ? 0 : f(x + d / 2) < -.3 ? .32 : 0), k = hash(i, j, 68); if (k < t * 1.18 || (!a && y < 520)) continue; const e = hash(i, j, 69); ctx.fillStyle = e > .93 ? c.trim : mix(c.main, tone(c), [.3, .55, .8, 1][Math.floor(hash(i, j, 70) * 4)]); ctx.fillRect(x + .8, y + .8, d - 1.6, d - 1.6); }
+    }, shorts(ctx, S, c, part) { const o = outer(part), d = 15; for (let j = 0; j < 9; j++) for (let i = -1; i < 2; i++) if (hash(i + 1, j, 71) > .12 + j * .07) box(ctx, hash(i + 4, j, 71) > .85 ? c.trim : mix(c.shorts, c.main, .35 + .65 * hash(i + 1, j, 72)), o + (i - .5) * d + .6, 384 - (j + 1) * d, d - 1.2, d - 1.2); } },
+
+    yun: { cut: { collar: "trim", cuff: "trim" }, shirt(ctx, S, c, part) {
+      const a = arm(part), cloud = (x, y, s, m, color, w) => { ctx.save(); ctx.translate(x, y); ctx.scale(m * s, s); ctx.strokeStyle = color; ctx.lineWidth = w / s; ctx.lineCap = ctx.lineJoin = "round"; ctx.beginPath(); ctx.moveTo(-66, 20); ctx.bezierCurveTo(-52, 20, -52, 2, -38, 2); ctx.bezierCurveTo(-38, -20, -10, -26, -2, -10); ctx.bezierCurveTo(8, -24, 32, -18, 30, 2); ctx.bezierCurveTo(46, 0, 50, 20, 66, 20); ctx.stroke(); for (const [cx, cy, r, d] of [[-22, 4, 13, 1], [15, 3, 12, -1]]) { ctx.beginPath(); for (let t = 0; t <= 1; t += .04) { const k = t * TAU * 1.35, q = r * (1 - t * .82); ctx.lineTo(cx + d * Math.cos(k + .4) * q, cy + Math.sin(k + .4) * q); } ctx.stroke(); } ctx.beginPath(); ctx.moveTo(-40, 28); ctx.bezierCurveTo(-10, 20, 20, 36, 52, 27); ctx.stroke(); ctx.restore(); };
+      const rows = a ? [[end(part) - 48, .5, 5, 1, 2.2]] : [[706, 1, 6, 1, 3], [640, .84, 7, .72, 2.5], [582, .68, 8, .48, 2]]; rows.forEach(([y, s, n, k, w], r) => round(ctx, S, () => { for (let i = 0; i < n; i++) cloud(S.x0 + (i + (r % 2 ? .5 : 0) + .3 * hash(i, r, 85)) * S.per / n, y + 16 * (hash(i, r, 86) - .5), s * (.9 + .25 * hash(i, r, 87)), hash(i, r, 88) > .5 ? 1 : -1, mix(c.main, tone(c, .3), k), w); }));
+      if (!a) both(ctx, F, m => cloud(84, 300, .62, m, tone(c, .3), 2.4));
+    }, shorts(ctx, S, c, part) { const o = outer(part); ctx.strokeStyle = tone(c, .3); ctx.lineWidth = 2.6; ctx.lineCap = "round"; for (const [x, y, r, d] of [[-9, 346, 15, 1], [14, 318, 11, -1], [-8, 288, 9, 1]]) { ctx.beginPath(); for (let t = 0; t <= 1; t += .04) { const k = t * TAU * 1.4, q = r * (1 - t * .8); ctx.lineTo(o + x + d * Math.cos(k) * q, y + Math.sin(k) * q); } ctx.stroke(); } } },
+
+    lang: { cut: { collar: "second", cuff: "second" }, shirt(ctx, S, c, part) {
+      const a = arm(part), n = a ? 9 : 14, d = S.per / n, r = d / 2, from = a ? 330 : 560, to = a ? end(part) : 764, crest = x => from + (a ? 10 : 30) * Math.sin(((x - S.front) / S.per) * TAU * 2 + .6) + (a ? 3 : 8) * Math.sin(((x - S.front) / S.per) * TAU * 5);
+      ctx.save(); ctx.beginPath(); for (let x = -4; x <= S.w + 4; x += 3) ctx.lineTo(x, crest(x)); ctx.lineTo(S.w + 4, 900); ctx.lineTo(-4, 900); ctx.clip(); box(ctx, c.second, 0, from - 60, S.w, 500);
+      for (let j = 0, y = from - 40; y < to + r; j++, y += r * .56) for (let i = -1; i <= n + 1; i++) { const x = S.x0 + (i + (j % 2 ? .5 : 0)) * d; for (const [k, color] of [[1, c.trim], [.88, c.second], [.66, c.trim], [.56, c.second], [.34, c.trim], [.22, c.second]]) { ctx.fillStyle = color === c.trim ? mix(c.second, c.trim, .8) : color; ctx.beginPath(); ctx.arc(x, y + r, r * k, 0, TAU); ctx.fill(); } }
+      ctx.restore(); ctx.strokeStyle = c.trim; ctx.lineWidth = a ? 4 : 7; wave(ctx, S.w, crest); ctx.strokeStyle = glass(c.second, .9); ctx.lineWidth = a ? 2 : 3; wave(ctx, S.w, x => crest(x) - (a ? 7 : 13));
+    }, shorts(ctx, S, c, part) { const o = outer(part); for (let j = 0; j < 4; j++) for (const k of [1, .7, .4]) { ctx.strokeStyle = c.trim; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(o + (j % 2 ? 9 : -9), 384 - j * 17, 17 * k, Math.PI, TAU); ctx.stroke(); } } },
+
+    huo: { cut: { collar: "second", cuff: "second" }, shirt(ctx, S, c, part) {
+      const a = arm(part), to = a ? end(part) - 18 : 748, f = ahead(S), layer = (color, k, n, seed, w) => { round(ctx, S, () => { for (let i = 0; i < n; i++) { const x = S.x0 + (i + .5 * hash(i, seed, 89)) * S.per / n, up = a ? 92 : 128 + 150 * Math.abs(Math.sin(((x - S.front) / S.per) * TAU)) ** 1.6 * (f(x) < 0 ? .8 : 1), h = up * k * (.7 + .5 * hash(i, seed, 90)), lean = (hash(i, seed, 91) - .5) * h * .5, wide = S.per / n * w; ribbon(ctx, color, [[x, to + 14], [x + lean * .7, to - h * .34], [x - lean * .35, to - h * .7], [x + lean * .55, to - h]], [wide * 1.5, wide * 1.15, wide * .5, 0]); } }); box(ctx, color, 0, to - 8 * k, S.w, 40); };
+      layer(mix(c.main, c.second, .45), 1.18, a ? 9 : 17, 1, 1.05); layer(c.second, .88, a ? 9 : 17, 2, 1); layer(mix(c.second, c.trim, .55), .56, a ? 10 : 19, 3, .9); layer(c.trim, .3, a ? 11 : 21, 4, .85);
+    }, shorts(ctx, S, c, part) { const o = outer(part); for (const [x, h, k] of [[-20, 70, c.second], [18, 84, c.second], [0, 108, c.second], [-8, 56, c.trim], [11, 44, c.trim]]) ribbon(ctx, k, [[o + x, 392], [o + x + 6, 388 - h * .4], [o + x - 5, 388 - h * .72], [o + x + 5, 388 - h]], [22, 16, 7, 0]); } },
+  };
+})());
+// Team shirts after the real ones the user picked (2027-01-01: 37 links to Errea, adidas, Mizuno, Puma and Hummel with "use these"). The real one is named
+// over each; the drawing is our own: no crests, flags, sponsors or lettering, and each brand keeps its own line (Adimar's three blades, Hummela's chevrons
+// that are split down the middle like a bee's wings). Where a real one has no sleeves it got some: every kit in the game has them.
+Object.assign(Kit.DESIGNS, (() => {
+  const { hash, noise, smooth, clamp, lerp, glass, deep, pale, mix, light, sheet, box, outer, canvas, TAU, F, B, SIDES, TOP, arm, end, ahead, shape, both, round, stripe, tone, ribbon, blade, seam, rgb, pixels, blend, facets, centre } = Kit.tools, HALF = 175.2;
+  const turn = (S, x, n) => ((x - S.x0) / S.per) * n; // how far round the body, in n steps (for noise that closes)
+  const ink = c => (light(c.main) < .3 ? "#ffffff" : "#15161c"); // what a maker's own line is in when it isn't one of the shirt's colours
+  // only the front (mid = F) or the back (B) with half of each side: real shirts are cut there. x = 0 is its middle
+  const panel = (ctx, S, mid, draw) => round(ctx, S, () => { ctx.translate(mid, 0); ctx.beginPath(); ctx.rect(-HALF, 0, HALF * 2, 1024); ctx.clip(); draw(); });
+  const pair = (ctx, draw) => both(ctx, 0, draw); // (inside a panel: the same left and right)
+  const path = (ctx, color, draw) => { ctx.fillStyle = color; ctx.beginPath(); draw(); ctx.closePath(); ctx.fill(); };
+  // a picture of dots: value(x, y) 0 .. 1 = none .. solid
+  const dots = (ctx, rect, value, color, cell = 5.2) => { const C = rgb(color); pixels(ctx, rect, (x, y) => { const v = value(x, y); return [C[0], C[1], C[2], v <= 0 ? 0 : v >= 1 ? 1 : smooth(-.1, .1, v * 1.04 - .02 - (.5 + .25 * (Math.cos((x / cell) * TAU) + Math.cos((y / cell) * TAU))))]; }, 1); };
+  // Adimar's line: three blades from the collar over the shoulder, and on down the sleeve to row `to`
+  const three = (ctx, S, part, color, to = 0) => {
+    if (!arm(part)) { both(ctx, F, () => { for (const i of [-1, 0, 1]) { ctx.save(); ctx.transform(0, 2.07, 1, 0, 0, 158 + i * 31.3); if (to) box(ctx, color, -5, 30, 10, 90); else blade(ctx, color, 0, 30, 112 - (i + 1) * 7, 10); ctx.restore(); } }); return; }
+    if (to) for (const i of [-1, 0, 1]) { box(ctx, color, 0, 122.8 + i * 30 - 10.5, 118, 21); blade(ctx, color, outer(part) + (part[0] === "r" ? 1 : -1) * i * 14.3, 230, to - (i + 1) * 15, 10); }
+  };
+  const threeDown = key => (ctx, S, c, part) => { for (const i of [-1, 0, 1]) blade(ctx, c[key], outer(part) + i * 14.3, 236, 376 - (i + 1) * 12, 10); }; // (on the shorts: adidas' Climacool shorts)
+  // Hummela's line: n chevrons under each other, their points down
+  const wings = (ctx, color, x, y, n, step = 31, w = 25, h = 21, t = 17) => { for (let i = 0; i < n; i++) for (const m of [1, -1]) shape(ctx, color, [[x + m * 2, y + i * step + h], [x + m * w, y + i * step], [x + m * w, y + i * step + t], [x + m * 2, y + i * step + h + t]]); };
+  const mesh = (ctx, color, [x0, y0, x1, y1]) => { ctx.fillStyle = color; ctx.beginPath(); for (let y = y0, j = 0; y < y1; y += 5, j++) for (let x = x0 + (j % 2) * 3; x < x1; x += 6) { ctx.moveTo(x + 1.1, y); ctx.arc(x, y, 1.1, 0, TAU); } ctx.fill(); };
+
+  // France's shirts of 2025/26: crescents on the chest like a ball that spins, and a broad band under them
+  const spin = (ctx, S, { cloud, bow, band, chips }) => panel(ctx, S, F, () => {
+    const low = x => 488 - 42 * (x / 117) ** 2, arc = (x, y, r, a, b, w) => { const pts = []; for (let i = 0; i <= 6; i++) { const t = lerp(a, b, i / 6); pts.push([x + r * Math.cos(t), y + r * Math.sin(t)]); } ribbon(ctx, bow, pts, [0, w * .75, w, w * .8, 0]); };
+    ctx.beginPath(); for (const [x, y] of [[-HALF, 330], [-118, 304], [-117, 266], [117, 266], [118, 304], [HALF, 330]]) ctx.lineTo(x, y); for (let x = HALF; x >= -HALF; x -= 6) ctx.lineTo(x, low(x)); ctx.clip();
+    const g = ctx.createLinearGradient(0, 276, 0, 352); g.addColorStop(0, glass(cloud, .5)); g.addColorStop(1, cloud); ctx.fillStyle = g; ctx.fillRect(-HALF, 262, HALF * 2, 240); chips?.();
+    for (const q of [[-52, 384, 64, 1.75, 4.75, 27], [-46, 390, 36, -.9, 2.1, 19], [-58, 384, 98, 2.3, 4.5, 15], [60, 374, 68, -1.75, 1.45, 27], [52, 384, 39, 2.1, 5.1, 19], [66, 376, 102, -1.35, 1.0, 14], [2, 296, 52, .45, 2.7, 15]]) arc(...q);
+    path(ctx, band, () => { for (let x = -HALF; x <= HALF; x += 6) ctx.lineTo(x, low(x)); for (let x = HALF; x >= -HALF; x -= 6) ctx.lineTo(x, low(x) - 31 + 7 * Math.cos(x / 60)); });
+  });
+  const chip = (ctx, x, y, r, n, s) => { const k = 4 + Math.floor(hash(n, 1, s) * 2), t = hash(n, 2, s) * TAU, pts = []; for (let i = 0; i < k; i++) { const a = t + ((i + .55 * (hash(n, i + 3, s) - .5)) / k) * TAU, q = r * (.55 + .7 * hash(n, i + 9, s)); pts.push([x + q * 1.25 * Math.cos(a), y + q * .8 * Math.sin(a)]); } return pts; };
+
+  return {
+    // ---- ERRELA
+    // the Final Eight of Italy's basketball league, 2026: colour runs down from the shoulders into black, and another one comes up from the hem
+    finale: { cut: { collar: "second", cuff: "second" }, shirt(ctx, S, c, part) {
+      const a = arm(part), M = rgb(c.main), Q = rgb(c.second), T = rgb(c.trim), cool = rgb(mix(c.second, "#1d4fa8", .4)), dusk = rgb(mix(c.trim, "#3a1a8c", .5)), f = ahead(S), [n, k] = a ? [18, 7] : [31, 12];
+      const ran = new Map(), run = x => { let r = ran.get(x); if (r === undefined) ran.set(x, r = 78 * noise(turn(S, x, n), 2, n, 220) + 52 * noise(turn(S, x, k), 5, k, 221)); return r; };
+      pixels(ctx, [0, a ? 0 : 30, S.w, a ? end(part) : 766], (x, y) => {
+        const near = smooth(-.2, .5, f(x)), e = a ? 268 + run(x) * .8 : lerp(258, 318, near) + run(x) * lerp(.35, 1, near), wet = smooth(e + 30, e - 18, y), top = wet > 0 ? blend(Q, cool, .8 * smooth(.42, .72, noise(turn(S, x, 24), y / 52, 24, 222))) : Q; if (wet === 1) return [top[0], top[1], top[2], 1]; if (!wet && (a || y < 420)) return [M[0], M[1], M[2], 1];
+        const up = a ? 0 : clamp((y + 66 * (noise(turn(S, x, 9), y / 150, 9, 223) - .5) - 486) / 240, 0, 1), dark = smooth(.4, .68, noise(turn(S, x, 14), y / 104, 14, 224) * .8 + noise(turn(S, x, 29), y / 66, 29, 226) * .2) * .46 * smooth(.12, .45, up), dust = !a && y > 420 && y < 640 && hash(Math.round(x), Math.round(y), 225) > .993 ? .45 : 0;
+        const low = blend(blend(blend(M, dusk, smooth(0, .62, up)), T, smooth(.3, .92, up)), M, dark); const o = blend(dust ? blend(low, T, dust) : low, top, wet); return [o[0], o[1], o[2], 1];
+      }, 3);
+      if (a) return; const m = Kit.MARKS.errela; for (const x of SIDES) { box(ctx, c.main, x - 20, 300, 40, 460); const g = ctx.createLinearGradient(0, 620, 0, 742); g.addColorStop(0, glass(c.second, 0)); g.addColorStop(1, c.second); ctx.fillStyle = g; ctx.fillRect(x - 12, 620, 24, 140); ctx.fillStyle = ink(c); for (let y = 330; y < 736; y += 27) { ctx.save(); ctx.translate(x, y); ctx.scale(20 / m.w, 20 / m.w); ctx.translate(-m.w / 2, -m.h / 2); ctx.fill(m.path); ctx.restore(); } }
+    }, shorts(ctx, S, c, part) { const o = outer(part), m = Kit.MARKS.errela; for (const [d, k] of [[-13, c.second], [13, c.trim]]) box(ctx, k, o + d - 1.5, 236, 3, 150); ctx.fillStyle = ink({ main: c.shorts }); for (let y = 250; y < 372; y += 24) { ctx.save(); ctx.translate(o, y); ctx.scale(17 / m.w, 17 / m.w); ctx.translate(-m.w / 2, -m.h / 2); ctx.fill(m.path); ctx.restore(); } } },
+
+    // Italy's green one: silk that falls in folds from one shoulder, and a fine line down each side
+    speranza: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      const a = arm(part), M = rgb(c.main), Q = rgb(c.second), L = rgb(pale(c.second, .2));
+      const fold = (x, y, n, s) => { const p = turn(S, x, n) + y / ((S.per / n) * 1.5) + .55 * (noise(turn(S, x, 4), y / 130, 4, s) - .5), i = Math.floor(p), r = p - i, k = smooth(.3, .75, noise(turn(S, x, 5), y / 100 + i * 3.1, 5, s + 1)); return (r < .09 ? r / .09 : (1 - (r - .09) / .91) ** 2.3) * k; };
+      pixels(ctx, [0, a ? 0 : 30, S.w, a ? end(part) : 766], (x, y) => { const A = fold(x, y, a ? 4 : 6, 230), C = fold(x, y, a ? 7 : 11, 240), ground = a ? .46 : lerp(.62, .06, smooth(300, 620, y)); return [...blend(blend(M, Q, clamp(ground + A * .62 + C * .3, 0, 1)), L, .5 * smooth(.55, 1, A) + .2 * smooth(.6, 1, C)), 1]; });
+      if (!a) for (const x of SIDES) box(ctx, c.trim, x - 1.6, 300, 3.2, 460);
+    }, shorts: stripe(4, "trim") },
+
+    // France's women's shirt of 2025/26
+    arco: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      if (arm(part)) return; spin(ctx, S, { cloud: c.second, bow: mix(c.main, c.second, .3), band: mix(c.main, c.second, .62) });
+    }, shorts(ctx, S, c, part) { const o = outer(part); ribbon(ctx, c.second, [[o - 26, 388], [o - 8, 340], [o + 2, 286], [o - 2, 244]], [22, 16, 9, 0]); } },
+
+    // the same team's training shirt: the same ball, hardly there, and torn paper on the sleeves
+    ombra: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      const q = tone(c, .16), torn = (n, x0, w, y0, h, r, s) => { for (let i = 0; i < n; i++) shape(ctx, glass(hash(i, 20, s) > .45 ? q : c.main, .55 + .4 * hash(i, 21, s)), chip(ctx, x0 + hash(i, 22, s) * w, y0 + hash(i, 23, s) * h, r * (.6 + .8 * hash(i, 24, s)), i, s)); };
+      if (arm(part)) { box(ctx, glass(q, .35), 0, 0, S.w, end(part)); round(ctx, S, () => torn(120, S.x0, S.per, 0, end(part) - 20, 17, 250)); return; }
+      torn(26, 3, 234, 40, 250, 18, 251); spin(ctx, S, { cloud: mix(c.main, q, .6), bow: glass(c.main, .92), band: q, chips: () => torn(44, -HALF, HALF * 2, 268, 170, 15, 252) });
+    }, shorts(ctx, S, c, part) { const o = outer(part), q = mix(c.shorts, tone(c, .16), .8); for (let i = 0; i < 16; i++) shape(ctx, glass(q, .5 + .4 * hash(i, 3, 253)), chip(ctx, o + (hash(i, 1, 253) - .5) * 50, 244 + i * 8.6, 11, i, 253)); } },
+
+    // France's of 2024/25 (Brandon): one colour over the shoulders and the arms, another one from the chest down
+    riva: { cut: { collar: "second", cuff: "second" }, shirt(ctx, S, c, part) {
+      if (arm(part)) { box(ctx, c.second, 0, 0, S.w, 660); return; } box(ctx, c.second, 0, 30, 245, TOP - 29);
+      for (const [mid, to] of [[F, 393], [B, 312]]) panel(ctx, S, mid, () => { box(ctx, c.second, -HALF, 262, HALF * 2, to - 262); box(ctx, "rgba(0,0,14,.20)", -HALF, to, HALF * 2, 1.6); box(ctx, "rgba(0,0,14,.08)", -HALF, to - 5, HALF * 2, 1); });
+    }, shorts: stripe(9) },
+
+    // Everton, a plain team shirt: only its seams, and the little V under the collar
+    puro: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      const q = tone(c, .2), fine = (color, w, pts) => { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); pts.forEach((p, i) => ctx[i ? "lineTo" : "moveTo"](...p)); ctx.stroke(); };
+      if (arm(part)) { const i = part[0] === "r" ? 278.6 : 58.4; for (const y of [176, 186]) box(ctx, glass(q, .8), 0, y, 118, 3); mesh(ctx, glass(q, .75), [i - 34, 262, i + 34, end(part) - 22]); for (const m of [-36, 36]) box(ctx, glass(q, .8), i + m - .8, 240, 1.6, 400); return; }
+      both(ctx, F, () => { for (const d of [0, 5]) fine(q, 1.9, [[22 - d * .4, 312 + d], [-.5, 343 + d * 1.2]]); for (const y of [206, 216]) box(ctx, glass(q, .8), 30, y, 100, 3); });
+      const edge = y => 104 + 10 * smooth(330, 440, y); for (const mid of [F, B]) panel(ctx, S, mid, () => pair(ctx, () => mesh(ctx, glass(q, .75), [118, 330, HALF, 742]))); seam(ctx, glass(q, .9), edge, 1.6, 300);
+    }, shorts(ctx, S, c, part) { const o = outer(part); mesh(ctx, tone({ main: c.shorts, second: c.second }, .2), [o - 15, 240, o + 15, 366]); } },
+
+    // Adrien: a band from the collar over the front of the shoulder, past the arm and down the side
+    ala: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      if (arm(part)) return;
+      both(ctx, F, () => { path(ctx, c.second, () => { ctx.moveTo(44, 158); ctx.lineTo(70, 158); ctx.lineTo(104, 30); ctx.lineTo(76, 30); }); });
+      const down = front => pair(ctx, () => path(ctx, c.second, () => { if (front) { ctx.moveTo(44, 157); ctx.bezierCurveTo(47, 214, 52, 250, 64, 282); ctx.bezierCurveTo(78, 312, 95, 352, 96, 424); } else { ctx.moveTo(78, 274); ctx.bezierCurveTo(92, 306, 95, 350, 96, 424); } ctx.lineTo(95, 548); ctx.quadraticCurveTo(94, 560, 90, 568); ctx.lineTo(136, 584); ctx.lineTo(136, 380); if (front) { ctx.bezierCurveTo(124, 326, 108, 302, 93, 280); ctx.bezierCurveTo(80, 250, 73, 214, 70, 157); } else ctx.bezierCurveTo(128, 320, 118, 300, 107, 274); }));
+      panel(ctx, S, F, () => down(true)); panel(ctx, S, B, () => down(false));
+    }, shorts(ctx, S, c, part) { const o = outer(part); path(ctx, c.second, () => { ctx.moveTo(o - 15, 236); ctx.lineTo(o + 15, 236); ctx.quadraticCurveTo(o + 13, 310, o + 20, 346); ctx.lineTo(o - 20, 332); ctx.quadraticCurveTo(o - 13, 300, o - 15, 236); }); } },
+
+    // Mark: two bars across the chest that don't meet
+    ponte: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      if (arm(part)) return; panel(ctx, S, F, () => pair(ctx, () => { shape(ctx, c.second, [[43, 375], [50, 394], [119, 415], [119, 395]]); box(ctx, tone(c, .2) === c.second ? glass(c.second, .2) : tone(c, .2), 0, 385, 46, 1.2); }));
+    }, shorts(ctx, S, c, part) { const o = outer(part); for (const m of [1, -1]) shape(ctx, c.second, [[o + m * 5, 288], [o + m * 7, 301], [o + m * 30, 311], [o + m * 30, 297]]); } },
+
+    // Marcelo: big triangles of short brush strokes that run out towards one hip
+    graffito: { cut: { collar: "second", cuff: "second" }, shirt(ctx, S, c, part) {
+      const a = arm(part), inks = [c.trim, mix(c.main, c.trim, .45), c.second, mix(c.main, c.trim, .75), mix(c.main, c.trim, .32), mix(c.main, c.second, .75)];
+      const strip = (x, [x0, y0], [x1, y1], w, color, step) => { const l = Math.hypot(x1 - x0, y1 - y0); x.save(); x.translate(x0, y0); x.rotate(Math.atan2(y1 - y0, x1 - x0)); x.strokeStyle = color; x.lineWidth = step * .58; x.beginPath(); for (let i = w * .3; i < l - w * .2; i += step) { x.moveTo(i - w * .42, -w / 2); x.bezierCurveTo(i - w * .1, -w * .2, i + w * .02, w * .05, i + w * .42, w / 2); } x.stroke(); x.restore(); };
+      const tri = x => (t, k) => { const m = centre(t), n = Math.floor(k * 97), P = q => t.map(p => [lerp(m[0], p[0], q), lerp(m[1], p[1], q)]), [A, C, D] = P(.8), [a, b, d] = P(.42), w = Math.hypot(t[1][0] - t[0][0], t[1][1] - t[0][1]) * .17; strip(x, A, C, w, inks[n % 6], 6.2); strip(x, C, D, w, inks[(n + 1) % 6], 6.2); if (k > .22) strip(x, D, A, w, inks[(n + 3) % 6], 6.2); if (k > .3) { strip(x, a, b, w * .8, inks[(n + 2) % 6], 5.4); strip(x, b, d, w * .8, inks[(n + 4) % 6], 5.4); } };
+      const wash = (from, to) => { const g = ctx.createLinearGradient(0, from, 0, to); g.addColorStop(0, c.second); g.addColorStop(.66, glass(c.second, .92)); g.addColorStop(1, glass(c.second, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, S.w, to); }, top = (x0, w, y0, n, d) => { for (let j = 0; j < n; j++) strip(ctx, [x0, y0 + j * d], [x0 + w, y0 - 8 + j * d], d * .62, j % 2 ? mix(c.second, c.main, .8) : c.trim, 9); };
+      if (a) { wash(60, 320); facets(S, 6, 226, 3, .95, 412, tri(ctx)); top(0, 118, 40, 4, 54); return; } wash(40, 340); top(0, 92, 58, 4, 60); top(150, 92, 58, 4, 60);
+      const mask = canvas(S.w, S.h), y = mask.getContext("2d"); panel(y, S, F, () => { const g = y.createLinearGradient(-62, 330, 74, 700); g.addColorStop(0, "#000"); g.addColorStop(.5, "rgba(0,0,0,.84)"); g.addColorStop(.92, "rgba(0,0,0,0)"); y.fillStyle = g; y.fillRect(-HALF, 262, HALF * 2, 520); });
+      sheet(ctx, S, x => { const one = tri(x); facets(S, 9, 268, 7, .9, 401, (t, k) => { const [u, v] = centre(t); if ((u < F + HALF + 30 || u > F + S.per - HALF - 30) && v < 690) one(t, k); }); }, x => x.drawImage(mask, 0, 0));
+      for (const [x, y, r, k] of [[F, 452, 76, .72], [68, 372, 34, .95]]) { const g = ctx.createRadialGradient(x, y, r * .3, x, y, r); g.addColorStop(0, glass(c.main, k)); g.addColorStop(.6, glass(c.main, k * .8)); g.addColorStop(1, glass(c.main, 0)); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); } // (calmer under the number and the logo)
+    }, shorts(ctx, S, c, part) { const o = outer(part); ctx.save(); ctx.beginPath(); ctx.rect(o - 26, 236, 52, 150); ctx.clip(); for (let i = 0; i < 20; i++) { ctx.strokeStyle = [c.second, c.trim, c.second][i % 3]; ctx.globalAlpha = .25 + .75 * (i / 19); ctx.lineWidth = 4.2; ctx.beginPath(); ctx.moveTo(o - 30, 246 + i * 7.6); ctx.bezierCurveTo(o - 8, 234 + i * 7.6, o + 6, 254 + i * 7.6, o + 30, 236 + i * 7.6); ctx.stroke(); } ctx.restore(); } },
+
+    // Shane: a line that frames the chest, and light sides that stop over the hem
+    fianco: { cut: { collar: "second", cuff: "second" }, shirt(ctx, S, c, part) {
+      if (arm(part)) { const i = part[0] === "r" ? 278.6 : 58.4, to = end(part); round(ctx, S, () => path(ctx, c.second, () => { ctx.moveTo(i - 13, 240); ctx.quadraticCurveTo(i - 20, to - 70, i - 52, to); ctx.lineTo(i + 52, to); ctx.quadraticCurveTo(i + 20, to - 70, i + 13, 240); })); return; }
+      for (const mid of [F, B]) panel(ctx, S, mid, () => pair(ctx, () => { const top = mid === F ? 288 : 282; path(ctx, c.second, () => { ctx.moveTo(HALF + 2, 380); ctx.lineTo(118, 380); ctx.quadraticCurveTo(100, 400, 99, 432); ctx.bezierCurveTo(96, 520, 88, 590, 92, 690); ctx.quadraticCurveTo(108, 700, 118, 722); ctx.lineTo(HALF + 2, 722); }); ctx.strokeStyle = c.trim; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(40, top - 3); ctx.lineTo(74, top); ctx.quadraticCurveTo(99, top + 3, 99, top + 34); ctx.lineTo(99, 436); ctx.stroke(); }));
+    }, shorts(ctx, S, c, part) { const o = outer(part); path(ctx, c.second, () => { ctx.moveTo(o - 9, 236); ctx.quadraticCurveTo(o - 11, 320, o - 30, 388); ctx.lineTo(o + 30, 388); ctx.quadraticCurveTo(o + 11, 320, o + 9, 236); }); } },
+
+    // Peter: slanted lines whose ends make a jagged edge, one way at the top, the other way below
+    tuono: { cut: { collar: "second", cuff: "second" }, shirt(ctx, S, c, part) {
+      const a = arm(part), q = tone(c, .4), n = a ? 34 : 56, d = S.per / n, top = a ? 0 : 30, to = a ? end(part) : 766, zig = x => (a ? 0 : 404 + 70 * Math.abs((((x - S.x0) / S.per) * 6 % 2 + 2) % 2 - 1)); ctx.strokeStyle = q; ctx.lineWidth = d * .47;
+      round(ctx, S, () => { for (const way of [1, -1]) for (let i = 0; i < n; i++) { const own = .11 * (hash(i, way + 2, 260) - .5), at = y => S.x0 + i * d + way * (y - 400) * .92; let from = null; for (let y = top; y <= to + 4; y += 4) { const x = at(y), u = ((x - S.x0) / S.per % 1 + 1) % 1, on = y <= to && (way === 1 ? y < zig(x) : y >= zig(x)) && noise(u * 8 + way * y / 58, y / 150 + (way === 1 ? 0 : 40), 8, 261) + .22 * (noise(u * 22, y / 30, 22, 262) - .5) + own > .41; if (on && from === null) from = y; if (!on && from !== null) { if (y - from > 9) { ctx.beginPath(); ctx.moveTo(at(from), from); ctx.lineTo(at(y - 4), y - 4); ctx.stroke(); } from = null; } } } });
+    }, shorts(ctx, S, c, part) { const o = outer(part), q = tone({ main: c.shorts, second: c.main }, .3); ctx.strokeStyle = q; ctx.lineWidth = 4.4; for (let i = 0; i < 15; i++) { const y = 262 + i * 9.4, l = 14 + 22 * hash(i, 1, 263); ctx.beginPath(); ctx.moveTo(o - l, y + l * .6); ctx.lineTo(o + l * .8, y - l * .48); ctx.stroke(); } } },
+
+    // ---- ADIMAR
+    // Squadra 25: a broad band round each sleeve with a line in it
+    binde: { cut: { collar: "main", cuff: "second" }, shirt(ctx, S, c, part) {
+      three(ctx, S, part, c.second); if (!arm(part)) return; const to = end(part); box(ctx, c.second, 0, to - 64, S.w, 64); box(ctx, c.main, 0, to - 49, S.w, 9);
+    }, shorts: threeDown("second") },
+
+    // Striped 24: broad stripes, the sleeves plain
+    streifen: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      three(ctx, S, part, c.second, 338); if (arm(part)) return;
+      panel(ctx, S, F, () => { for (const x of [-108, 0, 108]) box(ctx, c.second, x - 28, x ? 300 : 262, 56, 500); pair(ctx, () => { box(ctx, c.main, 117, 262, 70, 500); box(ctx, c.second, 126, 320, 4, 440); }); });
+      panel(ctx, S, B, () => { pair(ctx, () => { box(ctx, c.second, 84, 300, 33, 460); box(ctx, c.second, 126, 320, 4, 440); }); box(ctx, c.second, -28, 524, 56, 240); });
+    }, shorts: threeDown("second") },
+
+    // Hilo, for women: plain, cut like a T-shirt that the arms grow out of
+    glatt: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      const q = light(c.main) < .5 ? deep(c.main, .42) : deep(c.main, .13), g = light(c.main) < .5 ? pale(c.main, .1) : pale(c.main, .5);
+      if (arm(part)) { const i = part[0] === "r" ? 278.6 : 58.4; mesh(ctx, glass(q, .8), [i - 30, 262, i + 30, end(part) - 22]); return; }
+      both(ctx, F, () => { for (const [d, k] of [[0, q], [2.4, g]]) { ctx.strokeStyle = k; ctx.lineWidth = d ? 1.2 : 2; ctx.beginPath(); ctx.moveTo(46 + d, 196); ctx.bezierCurveTo(56 + d, 262, 78 + d, 300, 117 + d, 388); ctx.stroke(); } });
+      panel(ctx, S, B, () => pair(ctx, () => { ctx.strokeStyle = q; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(66, 274); ctx.quadraticCurveTo(88, 318, 119, 388); ctx.stroke(); })); for (const mid of [F, B]) panel(ctx, S, mid, () => pair(ctx, () => mesh(ctx, glass(q, .8), [120, 400, HALF, 742])));
+    }, shorts() {} }, // (adidas' Entrada 26 shorts: plain too)
+
+    // Paris FC's third shirt: the vault of a metro station, tone on tone
+    bogen: { cut: { collar: "second", cuff: "second" }, shirt(ctx, S, c, part) {
+      const q = light(c.main) > .2 ? deep(c.main, .2) : pale(c.main, .2);
+      if (arm(part)) { three(ctx, S, part, c.second, 350); const to = end(part); for (let y = 250, j = 0; y < to - 40; y += 19, j++) for (let i = 0; i < 8; i++) box(ctx, glass(q, .3 + .3 * hash(i, j, 270)), S.x0 + (i + (j % 2) / 2) * S.per / 8 + 3, y, S.per / 8 - 6, 7); three(ctx, S, part, c.second, 350); box(ctx, c.trim, 0, to - 25, S.w, 4.5); return; }
+      panel(ctx, S, F, () => {
+        const line = (w, k, draw) => { ctx.strokeStyle = glass(q, k); ctx.lineWidth = w; ctx.beginPath(); draw(); ctx.stroke(); }, wall = y => 84 + 9 * smooth(330, 520, y);
+        for (const d of [0, -5]) pair(ctx, () => line(d ? 1.2 : 2.6, .75, () => { for (let y = 318; y <= 566; y += 8) ctx.lineTo(wall(y) + d, y); })); // the walls, and three vaults that cross
+        for (const [x0, y0, x1, y1, x2, y2] of [[-112, 540, -38, 716, 112, 664], [112, 540, 38, 716, -112, 664], [-100, 572, 0, 742, 100, 572]]) for (const [d, w] of [[0, 3.2], [7, 1.3], [-6, 1.1]]) line(w, .75, () => { ctx.moveTo(x0, y0 + d); ctx.quadraticCurveTo(x1, y1 + d, x2, y2 + d); });
+        for (let i = -6; i <= 6; i++) { const top = 704 - 2.1 * i * i * .62 + (i % 2 ? 9 : 0); shape(ctx, glass(q, .42), [[i * 15.4 - 5, top], [i * 15.4 + 5, top], [i * 16.6 + 5.6, 766], [i * 16.6 - 5.6, 766]]); } // steps
+        for (let y = 306, j = 0; y < 742; y += 24, j++) pair(ctx, () => { for (let i = 0; i < 3; i++) { const x = wall(y) + 9 + (i + (j % 2) / 2) * 33 - 16 * (j % 2 && !i ? 0 : 0); if (y > 640 && x < 104) continue; box(ctx, glass(q, .3 + .22 * hash(i, j, 271)), x, y, 27, 10); } }); // tiles
+      }); three(ctx, S, part, c.second, 1);
+    }, shorts(ctx, S, c, part) { threeDown("second")(ctx, S, c, part); } },
+
+    // Hilo, for girls: another colour on the lower half of the sides
+    kante: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      if (arm(part)) return; for (const mid of [F, B]) panel(ctx, S, mid, () => pair(ctx, () => { shape(ctx, c.second, [[HALF + 1, 486], [118, 486], [107, 500], [105, 766], [HALF + 1, 766]]); mesh(ctx, glass(pale(c.second, .3), .5), [124, 500, HALF, 742]); }));
+    }, shorts(ctx, S, c, part) { const o = outer(part); box(ctx, c.second, o - 20, 236, 40, 150); } },
+
+    // Tiro 26 League: a sickle on the front of each shoulder
+    sichel: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      three(ctx, S, part, c.second, 334); if (arm(part)) return;
+      both(ctx, F, () => { path(ctx, c.second, () => { ctx.moveTo(47, 186); ctx.bezierCurveTo(49, 226, 54, 254, 64, 282); ctx.bezierCurveTo(80, 318, 98, 360, 106, 438); ctx.bezierCurveTo(116, 384, 116, 340, 104, 306); ctx.bezierCurveTo(98, 292, 92, 282, 88, 270); ctx.bezierCurveTo(78, 240, 73, 214, 71, 186); }); });
+    }, shorts: threeDown("second") },
+
+    // Tiro 24: a wedge on each side that opens towards the hem
+    keil: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      three(ctx, S, part, c.second, 372); if (arm(part)) return; for (const mid of [F, B]) panel(ctx, S, mid, () => pair(ctx, () => { path(ctx, c.second, () => { ctx.moveTo(122, 418); ctx.bezierCurveTo(120, 540, 108, 640, 99, 766); ctx.lineTo(158, 766); ctx.bezierCurveTo(146, 640, 128, 540, 122, 418); }); ctx.strokeStyle = c.main; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(121, 470); ctx.bezierCurveTo(119, 580, 112, 660, 106, 766); ctx.stroke(); }));
+    }, shorts: threeDown("second") },
+
+    // F50: the band round the sleeve in two colours
+    blitz: { cut: { collar: "main", cuff: "second" }, shirt(ctx, S, c, part) {
+      three(ctx, S, part, c.trim); if (!arm(part)) return; const to = end(part); box(ctx, c.second, 0, to - 62, S.w, 62); box(ctx, c.trim, 0, to - 42, S.w, 10);
+    }, shorts: threeDown("trim") },
+
+    // Adi365: only three short blades on each sleeve
+    alltag: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      if (!arm(part)) return; const o = outer(part), m = part[0] === "r" ? 1 : -1, to = end(part); for (const i of [0, 1, 2]) { ctx.save(); ctx.translate(o + m * (i * 19 + 15), to - 27 - i * 5); ctx.rotate(m * .24); blade(ctx, c.second, 0, 0, -62 + i * 5, 11.5); ctx.restore(); }
+    }, shorts(ctx, S, c, part) { const o = outer(part), m = part[0] === "r" ? 1 : -1; for (const i of [0, 1, 2]) { ctx.save(); ctx.translate(o + m * (i * 16 - 10), 372 - i * 4); ctx.rotate(m * .24); blade(ctx, c.second, 0, 0, -48 + i * 4, 9.5); ctx.restore(); } } },
+
+    // Campeon 25: pinstripes on one half that light up and go out
+    nadel: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      three(ctx, S, part, c.trim); if (arm(part)) return; panel(ctx, S, F, () => { for (let i = 0; i < 18; i++) { const x = 5 + i * 9.7, g = ctx.createLinearGradient(0, 296, 0, 738), k = .22 + .78 * smooth(0, 60, x) * smooth(180, 110, x), up = .1 + .16 * hash(i, 1, 280); g.addColorStop(0, glass(c.second, 0)); g.addColorStop(up, glass(c.second, k)); g.addColorStop(.5, glass(c.second, k * .7)); g.addColorStop(.78 + .2 * hash(i, 2, 280), glass(c.second, 0)); ctx.fillStyle = g; ctx.fillRect(x, 290, 5, 460); } });
+    }, shorts: threeDown("trim") },
+
+    // Hooped 26: hoops, the sleeves plain
+    ringel: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      three(ctx, S, part, c.second, 340); if (arm(part)) return; for (const mid of [F, B]) panel(ctx, S, mid, () => { for (const y of [272, 345, 424, 503, 582, 661]) { const t = y === 272 ? 34 : 42; if (mid === F || y === 272 || y > 520) box(ctx, c.second, -HALF, y, HALF * 2, t); } });
+    }, shorts: threeDown("second") },
+
+    // ---- MIZORA
+    // Basic, for women: a light patch where the sleeve begins, and light edges
+    kata: { cut: { collar: "second", cuff: "second", thin: true }, shirt(ctx, S, c, part) {
+      if (arm(part)) { const m = part[0] === "r" ? -1 : 1, x = m < 0 ? 113.5 : 3.4; shape(ctx, c.second, [[x + m * 4, 130], [x + m * 31, 142], [x + m * 27, 233], [x + m * 4, 233]]); shape(ctx, c.second, [[x + 110 - m * 3, 224], [x + 110 + m * 26, 224], [x + 110 + m * 15, 326], [x + 110 - m * 3, 336]]); return; }
+      both(ctx, F, () => shape(ctx, c.second, [[92, 132], [119, 138], [119, 336], [106, 346], [99, 282]]));
+    }, shorts(ctx, S, c, part) { const o = outer(part); shape(ctx, c.second, [[o - 14, 236], [o + 14, 236], [o + 9, 292], [o - 9, 286]]); } },
+
+    // Team Training: one band that runs from the collar over the arm, and again from the arm to the hem
+    kawa: { cut: { collar: "second", cuff: "main" }, shirt(ctx, S, c, part) {
+      if (arm(part)) { const o = outer(part), to = end(part); box(ctx, c.second, 0, 122.8 - 52, 118, 104); path(ctx, c.second, () => { ctx.moveTo(o - 25, 232); ctx.quadraticCurveTo(o - 19, 320, o - 15, to); ctx.lineTo(o + 15, to); ctx.quadraticCurveTo(o + 19, 320, o + 25, 232); }); return; }
+      both(ctx, F, () => shape(ctx, c.second, [[30, 124], [118, 104], [118, 212], [30, 190]])); for (const mid of [F, B]) panel(ctx, S, mid, () => pair(ctx, () => path(ctx, c.second, () => { ctx.moveTo(HALF + 1, 300); ctx.lineTo(134, 300); ctx.bezierCurveTo(132, 420, 104, 520, 106, 766); ctx.lineTo(HALF + 1, 766); })));
+    }, shorts(ctx, S, c, part) { const o = outer(part); path(ctx, c.second, () => { ctx.moveTo(o - 19, 236); ctx.quadraticCurveTo(o - 14, 310, o - 24, 388); ctx.lineTo(o + 24, 388); ctx.quadraticCurveTo(o + 14, 310, o + 19, 236); }); } },
+
+    // Team Chiba: gusts, double lines across it and thin ones that shoot up through them
+    hayate: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      if (arm(part)) return; const q = tone(c, .4); panel(ctx, S, F, () => {
+        for (let j = 0; j < 34; j++) { const y = 290 + j * 13.4, l = -HALF - 40 * hash(j, 1, 290), m = -60 + 150 * hash(j, 2, 290), r = m + 10 + 46 * hash(j, 3, 290); for (const [a, b] of hash(j, 4, 290) > .35 ? [[l, m], [r, HALF]] : [[hash(j, 5, 290) > .5 ? -HALF : -112 + 60 * hash(j, 6, 290), HALF]]) { box(ctx, glass(q, .92), a, y, b - a, 3.5); box(ctx, glass(q, .7), a + 9, y + 5.4, b - a - 24 * hash(j, 7, 290), 1.3); } }
+        ctx.strokeStyle = glass(q, .9); for (let i = 0; i < 40; i++) { const x = -176 + 200 * hash(i, 4, 291) ** 1.2, y = 772 - 330 * hash(i, 1, 291) ** 1.5 * (x < -40 ? 1 : .35), l = 50 + 330 * hash(i, 2, 291) ** 1.5; ctx.lineWidth = 1.2 + 1.5 * hash(i, 3, 291); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + l * .62, y - l * .78); ctx.stroke(); } });
+    }, shorts(ctx, S, c, part) { const o = outer(part), q = tone({ main: c.shorts, second: c.main }, .3); for (let j = 0; j < 10; j++) { const l = 14 + 18 * hash(j, 1, 292); box(ctx, q, o - l, 250 + j * 13.4, l * 1.8, 3.2); } } },
+
+    // Team Meisaigara ("camouflage"): arms in another colour, and patches of herringbone that drift over the cloth
+    kasumi: { cut: { collar: "main", cuff: "second", thin: true }, shirt(ctx, S, c, part) {
+      if (arm(part)) { box(ctx, c.second, 0, 0, S.w, 660); return; } const T = rgb(mix(c.main, c.trim, .9)), f = ahead(S);
+      pixels(ctx, [0, 300, S.w, 766], (x, y) => { const u = turn(S, x, 9), lean = y / 62 + u * .9 * (f(x) > 0 ? 1 : 1), a = noise(u * 1, lean, 999, 300) * .7 + noise(turn(S, x, 27), y / 21, 27, 301) * .3, near = smooth(330, 560, y + 46 * Math.sin(turn(S, x, TAU))) * (f(x) > -.2 ? 1 : .6), on = smooth(.56, .58, a * lerp(.8, 1.04, near)), zig = Math.abs((((x / 15) % 1) + 1) % 1 - .5) * 15, row = ((y + zig * .9) % 5.4) < 2.7 ? 1 : .42; return [T[0], T[1], T[2], on * row * near]; }, 1.25);
+      both(ctx, F, () => { path(ctx, c.second, () => { ctx.moveTo(47, 30); ctx.lineTo(45, 210); ctx.bezierCurveTo(48, 272, 72, 318, 92, 366); ctx.quadraticCurveTo(106, 400, 120, 438); ctx.lineTo(120, 30); }); }); panel(ctx, S, F, () => pair(ctx, () => shape(ctx, c.second, [[112, 416], [118, 432], [HALF + 1, 300], [HALF + 1, 262], [112, 262]])));
+      panel(ctx, S, B, () => pair(ctx, () => path(ctx, c.second, () => { ctx.moveTo(52, 262); ctx.bezierCurveTo(74, 300, 102, 352, 120, 432); ctx.lineTo(HALF + 1, 300); ctx.lineTo(HALF + 1, 262); })));
+    }, shorts(ctx, S, c, part) { const o = outer(part); path(ctx, c.second, () => { ctx.moveTo(o - 16, 236); ctx.quadraticCurveTo(o - 10, 310, o - 2, 388); ctx.lineTo(o + 2, 388); ctx.quadraticCurveTo(o + 10, 310, o + 16, 236); }); } },
+
+    // Team Game Iwata: a sash from the arm to the collar that breaks up into pinstripes towards the other shoulder
+    obi: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      const lines = (x0, n, k0, top, foot) => { for (let i = 0; i < n; i++) { const t = i / n, w = lerp(5.2, 1.4, t ** .7), x = x0 + i * 10.6 + (i < 3 ? 0 : 2); ctx.strokeStyle = glass(c.second, lerp(1, k0, t)); ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x, foot(x)); ctx.lineTo(x + (foot(x) - top) * .92, top); ctx.stroke(); } };
+      if (arm(part)) { if (part[0] === "l") { for (let i = 0; i < 7; i++) box(ctx, glass(c.second, .62 - i * .07), 3.4, 224 - i * 21, 74 - i * 6, 2.6 * 1.5); } return; }
+      ctx.save(); ctx.beginPath(); ctx.rect(3, 30, 234.4, 500); ctx.clip(); ctx.translate(F, 0);
+      shape(ctx, c.second, [[-118, 462], [-118, 380], [8, 243], [70, 243], [70, 258]]); lines(-103, 27, .45, 240, x => 452 - 92 * smooth(-110, 70, x) - 20 * smooth(60, 150, x));
+      for (let i = 0; i < 6; i++) { ctx.strokeStyle = glass(c.second, .75 - i * .1); ctx.lineWidth = 2.4 - i * .25; const d = 12 + i * 11; ctx.beginPath(); ctx.moveTo(-118, 380 - d); ctx.lineTo(-118 + (380 - d - 278) * .92, 278); ctx.stroke(); } ctx.restore();
+    }, shorts(ctx, S, c, part) { const o = outer(part); ctx.save(); ctx.beginPath(); ctx.rect(o - 24, 236, 48, 150); ctx.clip(); for (let i = 0; i < 9; i++) { ctx.strokeStyle = glass(c.second, 1 - i * .08); ctx.lineWidth = i ? 4.4 - i * .4 : 15; const y = 380 - i * 10 - (i ? 8 : 0); ctx.beginPath(); ctx.moveTo(o - 30, y + 26); ctx.lineTo(o + 30, y - 26); ctx.stroke(); } ctx.restore(); } },
+
+    // ---- PUMARA
+    // a goalkeeper's shirt of 2025: a net of cells, the same left and right, that grows out of a spine
+    panal: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      const a = arm(part), q = rgb(tone(c, .3)), D = rgb(deep(tone(c, .3), .34)), G = a ? 27 : 31, seed = a ? 311 : 310;
+      const spots = []; for (let i = -2; i <= 14; i++) for (let j = -2; j <= 27; j++) { const k = Math.abs(i), s = k ? 1 : 0; spots[(i + 2) * 30 + j + 2] = [i + Math.sign(i) * .62 * (hash(k, j, seed) - .5), j + (k % 2 ? .5 : 0) + s * .7 * (hash(k, j, seed + 1) - .5)]; }
+      pixels(ctx, [0, a ? 0 : 30, S.w, a ? end(part) : 766], (x, y) => { const mid = a ? outer(part) : S.front, u = Math.abs((((x - mid) / S.per + 1.5) % 1) - .5) * S.per / G, v = (a && y < 238 ? 238 - (238 - y) / 2.1 : !a && y < 278 ? 278 - (278 - y) / 2.07 : y) / G, i0 = Math.round(u), j0 = Math.floor(v); let p = 99, n = 99; for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const t = spots[(i + 2) * 30 + j + 2], dx = u - t[0], dy = v - t[1], e = Math.sqrt(dx * dx + dy * dy); if (e < p) { n = p; p = e; } else if (e < n) n = e; } const gap = (n - p) * G / 2, spur = smooth(.6, .78, noise(u * 1.9, v * 1.9, 999, seed + 2)); return gap < 1.8 + 2.3 * spur ? [...blend(q, D, spur * .8), .72 + .2 * spur] : [...q, .2 * smooth(.45, .8, noise(u * .7 + 7, v * .7, 999, seed + 3))]; }, 1.5);
+      if (a) { const i = part[0] === "r" ? 278.6 : 58.4; box(ctx, c.trim, i - 26, 276, 52, end(part) - 276); } else for (const mid of [F, B]) panel(ctx, S, mid, () => pair(ctx, () => path(ctx, c.trim, () => { ctx.moveTo(HALF + 1, 300); ctx.lineTo(142, 300); ctx.quadraticCurveTo(146, 400, HALF + 1, 452); }))); if (!a) box(ctx, c.trim, 0, 731, S.w, 11);
+    }, shorts(ctx, S, c, part) { const o = outer(part); box(ctx, c.trim, o - 3, 236, 6, 150); } },
+
+    // Team Ultimate: scales of dots, the same left and right, down a spine
+    escama: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      if (arm(part)) return; const scale = (x, y) => {
+        const u = Math.abs((((x - S.front) / S.per * 2 + 2.5) % 1) - .5) * S.per / 2, wide = 1 + u / 240; let best = 0; // (from the middle of the front and of the back to the side seams)
+        for (const o of [0, 1]) { const s = (y + 46 * Math.sin(u / 41 + .3) - u * .42) / 86 + o * .5, j = Math.floor(s), r = s - j, w = 46 * wide, q = u / w + (o ? .5 : 0) + .2 * Math.sin(j * 2.1 + o), n = Math.round(q), d = Math.abs(q - n) * 2, side = (q - n) * 2, tip = 1.04 - .9 * Math.abs(d) ** 1.5 + .22 * side; if (r < tip) best = Math.max(best, (1.2 * (1 - r / tip) ** .9 * smooth(.02, .07, r) - .3 * smooth(.25, .0, Math.abs(side - .12)) * smooth(.1, .5, r)) * (.55 + .6 * hash(n, j, 321 + o))); } return best * (.85 + .3 * noise(u / 40, y / 60, 999, 320)); };
+      dots(ctx, [0, 278, S.w, 766], scale, c.second, 4.6); dots(ctx, [0, 158, 240, 280], (x, y) => { const u = Math.abs(x - F); return u < 50 ? 0 : .9 * smooth(158, 250, y) * (.4 + .6 * Math.abs(Math.sin(u / 13 + y / 60))); }, c.second, 4.6);
+    }, shorts(ctx, S, c, part) { const o = outer(part); dots(ctx, [o - 24, 238, o + 24, 388], (x, y) => { const s = (y + 9 * Math.cos((x - o) / 24 * Math.PI)) / 26, r = s - Math.floor(s); return 1.1 * (1 - r) * smooth(26, 14, Math.abs(x - o)); }, mix(c.shorts, c.second, .9), 4.6); } },
+
+    // teamGoal Graphic: slanted bars that break up into dots on one side, the sleeves and the sides plain
+    rafaga: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) {
+      if (arm(part)) return; const bars = mid => (x, y) => { const u = x - mid, q = (u * .66 + y * .75) / 47, i = Math.floor(q), r = q - i, w = .14 + .34 * hash(i, 1, 330), along = (u * .75 - y * .66) / 150, k = .62 + .6 * smooth(.3, .6, noise(along + 9, i * 3.7, 999, 331)); return Math.abs(u) > 106 ? 0 : (r < w ? 1.1 : 1.02 - (r - w) / (.12 + .2 * hash(i, 2, 330))) * k * smooth(.0, .05, r); };
+      dots(ctx, [F - 110, 278, F + 110, 766], bars(F), c.second, 4.6); dots(ctx, [B - 110, 530, B + 110, 766], (x, y) => bars(B)(x, y) * smooth(530, 640, y), c.second, 4.6); seam(ctx, deep(c.main, .45), () => 106, 1.6, 286);
+    }, shorts(ctx, S, c, part) { const o = outer(part); ctx.save(); ctx.beginPath(); ctx.rect(o - 20, 236, 40, 150); ctx.clip(); for (let i = 0; i < 6; i++) { ctx.strokeStyle = c.second; ctx.lineWidth = 7 + 7 * hash(i, 1, 332); ctx.beginPath(); ctx.moveTo(o - 30, 272 + i * 25); ctx.lineTo(o + 30, 240 + i * 25); ctx.stroke(); } ctx.restore(); } },
+
+    // ---- HUMMELA, after Hummel's
+    // Logo, a plain set: only the chevrons on the arms and on the shorts
+    vinkel: { cut: { collar: "main", cuff: "main" }, shirt(ctx, S, c, part) { if (arm(part)) wings(ctx, c.second, outer(part), end(part) - 96, 2); },
+      shorts(ctx, S, c, part) { wings(ctx, c.second, outer(part), 262, 2); } },
+
+    // Triumph: rain that a dry brush drove across the front, chevrons on the shoulders
+    regn: { cut: { collar: "trim", cuff: "main" }, shirt(ctx, S, c, part) {
+      if (arm(part)) { wings(ctx, ink(c), outer(part), 250, 2, 29, 24, 19, 15); return; }
+      panel(ctx, S, F, () => { ctx.beginPath(); ctx.moveTo(-HALF, 1024); ctx.lineTo(-HALF, 420); for (const p of [[-118, 400], [-92, 326], [-62, 270], [62, 270], [92, 326], [118, 400], [HALF, 420], [HALF, 1024]]) ctx.lineTo(...p); ctx.clip();
+        const fall = (x, y, l, w, color, rough, s) => { const pts = []; for (let i = 0; i <= 4; i++) pts.push([x + l * .56 * i / 4 + w * .22 * (hash(i, 1, s) - .5), y + l * .83 * i / 4]); ribbon(ctx, color, pts, [w * .25, w, w * .8, w * .55, 0], rough, s); };
+        for (const [x, y, l, w] of [[-112, 290, 260, 30], [-176, 372, 240, 22], [-60, 410, 320, 26], [30, 274, 190, 30], [84, 400, 220, 18], [-150, 560, 230, 30], [-30, 590, 190, 20], [70, 560, 210, 26], [-96, 250, 420, 11], [60, 256, 260, 12]]) fall(x, y, l, w, c.second, .3, Math.round(x + y) + 400);
+        for (let i = 0; i < 74; i++) { const x = -250 + 420 * hash(i, 1, 340), y = 262 + 440 * hash(i, 2, 340), l = 34 + 130 * hash(i, 3, 340) ** 1.7; fall(x, y, l, 2 + 3.6 * hash(i, 4, 340) ** 2, i % 4 ? glass(c.trim, .9) : mix(c.second, c.trim, .5), .35, i + 500); } });
+    }, shorts(ctx, S, c, part) { wings(ctx, ink({ main: c.shorts }), outer(part), 268, 2); } },
+  };
+})());
 // The premade jerseys: brands, and in each the shirts it has (2026-12-28, the user: "user gets another selection of brands and inside these
 // brands you have another selection of clothing based on real models which you can customize after").
-// A new shirt: draw its pattern (draw.js, macora.js), then one line here. marks: where the maker's own logo sits on it. It belongs to the shirt:
+// A new shirt: draw its pattern (macora.js, brands.js, teamwear.js), then one line here. marks: where the maker's own logo sits on it. It belongs to the shirt:
 // nobody can move it, take it off or cover it.
 // Macora is a made-up brand (2026-12-31, the user: "we should focus on not having that many real brands, but knockoffs"); the mark is our own drawing.
-//   colors = shirt, second colour, collar and details, shorts
+//   colors = shirt, second colour, collar and details, shorts. also = other sets of colours the same shirt comes in (each gets a card of its own)
 const MACORA = [["torso", 68, 372, 27], ["ra", 58, 272, 25], ["la", 279, 272, 25], ["ll", 196.5, 341.5, 23]]; // chest, both sleeves, and the left leg of the shorts across from the number
+const WORN = (w, sleeves, y = 372) => [["torso", 68, y, w], ...(sleeves ? [["ra", 58, 272, w * .86], ["la", 279, 272, w * .86]] : []), ["ll", 196.5, 341.5, w * .84]]; // chest and shorts, some on the sleeves too: where the real ones have it
 const BRANDS = [
   { id: "macora", name: "Macora", shirts: [
     { name: "Wyvern Eco", design: "contour", colors: ["#16275a", "#4d79d6", "#ffffff", "#0d1533"], marks: MACORA },
@@ -622,16 +1136,104 @@ const BRANDS = [
     { name: "Wyrm", design: "wyrm", colors: ["#9ad8ef", "#14233f", "#14233f", "#9ad8ef"], marks: MACORA },
     { name: "Polis", design: "polis", colors: ["#5a211c", "#7cc0e6", "#7cc0e6", "#5a211c"], marks: MACORA },
   ] },
+  { id: "errela", name: "Errela", shirts: [
+    { name: "Finale", design: "finale", colors: ["#0d0d13", "#17c8bb", "#dc3a84", "#0d0d13"], marks: WORN(34) },
+    { name: "Speranza", design: "speranza", colors: ["#121c37", "#195750", "#d9b23a", "#121c37"], marks: WORN(34) },
+    { name: "Arco", design: "arco", colors: ["#191f38", "#2f3cb0", "#ffffff", "#191f38"], marks: WORN(34) },
+    { name: "Ombra", design: "ombra", colors: ["#f4f5f7", "#c5c9cf", "#22316a", "#f4f5f7"], marks: WORN(34) },
+    { name: "Riva", design: "riva", colors: ["#151d3d", "#f6f7fa", "#f6f7fa", "#151d3d"], marks: WORN(34, false, 359) },
+    { name: "Puro", design: "puro", colors: ["#f5f6f8", "#8d94a3", "#8d94a3", "#f5f6f8"], marks: WORN(34) },
+    { name: "Ala", design: "ala", colors: ["#f5f6f8", "#1f2f6b", "#1f2f6b", "#f5f6f8"], marks: WORN(34) },
+    { name: "Ponte", design: "ponte", colors: ["#eef1f3", "#26336b", "#26336b", "#eef1f3"], marks: WORN(34, false, 350) },
+    { name: "Graffito", design: "graffito", colors: ["#1b5a66", "#d5de1e", "#ffffff", "#1b5a66"], marks: WORN(34) },
+    { name: "Fianco", design: "fianco", colors: ["#0b2a52", "#ffffff", "#ffffff", "#0b2a52"], marks: WORN(34) },
+    { name: "Tuono", design: "tuono", colors: ["#45484f", "#17181c", "#ffffff", "#17181c"], marks: WORN(34) },
+    { name: "Levante", design: "levante", colors: ["#c4122f", "#15161c", "#ffffff", "#15161c"], marks: WORN(34, true) },
+    { name: "Pineta", design: "pineta", colors: ["#5b9be0", "#2a68b4", "#14234f", "#14234f"], marks: WORN(34, true) },
+    { name: "Onda", design: "onda", colors: ["#b3132b", "#ef8c8c", "#ffffff", "#b3132b"], marks: WORN(34, true) },
+    { name: "Pennello", design: "pennello", colors: ["#131c63", "#2a5fe0", "#c52a52", "#131c63"], marks: WORN(34, true) },
+  ] },
+  { id: "mizora", name: "Mizora", shirts: [
+    { name: "Obi", design: "obi", colors: ["#06274b", "#ffffff", "#ffffff", "#06274b"], marks: WORN(44) },
+    { name: "Hayate", design: "hayate", colors: ["#1f69ba", "#1b2878", "#ffffff", "#1b2878"], marks: WORN(44) },
+    { name: "Kasumi", design: "kasumi", colors: ["#f7f7f8", "#cf2c4c", "#cdd1d7", "#f7f7f8"], marks: WORN(44) },
+    { name: "Kawa", design: "kawa", colors: ["#f6f7f8", "#a4adaf", "#15161c", "#f6f7f8"], marks: WORN(44) },
+    { name: "Kata", design: "kata", colors: ["#b91d32", "#ffffff", "#ffffff", "#b91d32"], marks: WORN(44) },
+    { name: "Homura", design: "homura", colors: ["#d8201c", "#ff8a3a", "#e9d27a", "#d8201c"], marks: WORN(44) },
+    { name: "Kumo", design: "kumo", colors: ["#ee5a1f", "#16306e", "#ffffff", "#16306e"], marks: WORN(44) },
+  ] },
+  { id: "adimar", name: "Adimar", shirts: [
+    { name: "Bogen", design: "bogen", colors: ["#dccaa6", "#40639c", "#7d1c2c", "#dccaa6"], marks: WORN(30) },
+    { name: "Streifen", design: "streifen", colors: ["#f7f8fa", "#3d9a5f", "#3d9a5f", "#f7f8fa"], also: [["#56585d", "#15161a", "#15161a", "#56585d"]], marks: WORN(30) },
+    { name: "Ringel", design: "ringel", colors: ["#f7f8fb", "#2a58b8", "#2a58b8", "#f7f8fb"], marks: WORN(30, false, 366) },
+    { name: "Nadel", design: "nadel", colors: ["#ff6a10", "#ffb04c", "#ffffff", "#ff6a10"], marks: WORN(30) },
+    { name: "Sichel", design: "sichel", colors: ["#212228", "#ffffff", "#ffffff", "#212228"], marks: WORN(30) },
+    { name: "Keil", design: "keil", colors: ["#1d1e22", "#ffffff", "#ffffff", "#1d1e22"], marks: WORN(30) },
+    { name: "Blitz", design: "blitz", colors: ["#6a5cd0", "#f4f1fb", "#ff8578", "#6a5cd0"], marks: WORN(30) },
+    { name: "Binde", design: "binde", colors: ["#f2e32b", "#1d4fb2", "#1d4fb2", "#f2e32b"], marks: WORN(30) },
+    { name: "Alltag", design: "alltag", colors: ["#2b2a2c", "#ffffff", "#ffffff", "#2b2a2c"], marks: [["torso", 172, 372, 30], ...WORN(30).slice(1)] },
+    { name: "Kante", design: "kante", colors: ["#f6f6f9", "#57595f", "#57595f", "#f6f6f9"], marks: WORN(30) },
+    { name: "Glatt", design: "glatt", colors: ["#1f2e5e", "#ffffff", "#ffffff", "#1f2e5e"], marks: WORN(30) },
+    { name: "Drache", design: "drache", colors: ["#d3122f", "#f6a93b", "#ffffff", "#d3122f"], marks: WORN(30) },
+    { name: "Raster", design: "raster", colors: ["#123a63", "#f2b632", "#ffffff", "#123a63"], marks: WORN(30) },
+    { name: "Linie", design: "linie", colors: ["#e8eaee", "#17181f", "#17181f", "#e8eaee"], marks: WORN(30) },
+  ] },
+  { id: "asiko", name: "Asiko", shirts: [
+    { name: "Kaze", design: "kaze", colors: ["#e3131f", "#a90a16", "#ffffff", "#e3131f"], marks: WORN(36) },
+    { name: "Sumi", design: "sumi", colors: ["#e0202c", "#7d0a1c", "#14121a", "#a80f20"], marks: WORN(36) },
+  ] },
+  { id: "nikova", name: "Nikova", shirts: [
+    { name: "Dusk", design: "dusk", colors: ["#15141a", "#5b2cc4", "#d8ab55", "#15141a"], marks: WORN(40) },
+    { name: "Halves", design: "halves", colors: ["#c81f2f", "#1c4fb4", "#f3d9a4", "#15203f"], marks: WORN(40) },
+    { name: "Shard", design: "shard", colors: ["#f6f4fb", "#5b2aa8", "#c9a45c", "#f6f4fb"], marks: WORN(40) },
+  ] },
+  { id: "ninero", name: "Ninero", shirts: [
+    { name: "Marmo", design: "marmo", colors: ["#f5cf1e", "#14203f", "#ffffff", "#f5cf1e"], marks: WORN(27) },
+    { name: "Lava", design: "lava", colors: ["#121a38", "#2a4fe0", "#f5cf1e", "#121a38"], marks: WORN(27) },
+    { name: "Foglia", design: "foglia", colors: ["#1d4641", "#5fae8a", "#9fe03c", "#1d4641"], marks: WORN(27) },
+  ] },
+  { id: "pumara", name: "Pumara", shirts: [
+    { name: "Panal", design: "panal", colors: ["#0f74d4", "#0a4fa3", "#ffffff", "#0f74d4"], marks: WORN(40, true) },
+    { name: "Escama", design: "escama", colors: ["#17171a", "#585963", "#ffffff", "#17171a"], marks: WORN(40, true) },
+    { name: "Rafaga", design: "rafaga", colors: ["#171c3d", "#1e449f", "#ffffff", "#171c3d"], marks: WORN(40) },
+    { name: "Costado", design: "costado", colors: ["#f6f3ea", "#2b2c31", "#d42a2f", "#f6f3ea"], marks: WORN(40, true) },
+    { name: "Marea", design: "marea", colors: ["#8e1530", "#b23a52", "#1d7f78", "#8e1530"], marks: WORN(40, true) },
+    { name: "Espuma", design: "espuma", colors: ["#f5f8f7", "#35b5a3", "#123d3a", "#f5f8f7"], marks: WORN(40, true) },
+  ] },
+  { id: "hummela", name: "Hummela", shirts: [
+    { name: "Regn", design: "regn", colors: ["#131316", "#46414a", "#8e8a8d", "#131316"], also: [["#1a2049", "#2948bd", "#25c6d9", "#1a2049"], ["#f4f4f8", "#c9cad2", "#8d909b", "#f4f4f8"]], marks: WORN(35) },
+    { name: "Vinkel", design: "vinkel", colors: ["#121317", "#ffffff", "#ffffff", "#121317"], marks: WORN(35) },
+  ] },
+  { id: "livero", name: "Li-Vero", shirts: [
+    { name: "Hai", design: "hai", colors: ["#17349c", "#55d3c2", "#e6c46a", "#16286e"], marks: WORN(40) },
+    { name: "Ci", design: "ci", colors: ["#8fdcc8", "#5fbfa9", "#1c5a50", "#8fdcc8"], marks: WORN(40) },
+    { name: "Meigui", design: "meigui", colors: ["#d6202f", "#8f0d1c", "#f2c14e", "#d6202f"], marks: WORN(40) },
+  ] },
   { id: "bolley", name: "Bolley", shirts: [
     { name: "Slash", design: "slash", colors: ["#b01226", "#5c0713", "#ffffff", "#14141c"], marks: [["torso", 69, 367, 24]] },
     { name: "Peak", design: "peak", colors: ["#0f7a52", "#0a3b2c", "#f4d35e", "#0f7a52"], marks: [["torso", 69, 367, 24]] },
     { name: "Fade", design: "halftone", colors: ["#f2f4f8", "#1677d2", "#0c0c35", "#f2f4f8"], marks: [["torso", 69, 367, 24]] },
     { name: "Net", design: "net", colors: ["#20232e", "#d9480f", "#f6f7fa", "#20232e"], marks: [["torso", 69, 367, 24]] },
     { name: "Classic", design: "classic", colors: ["#0d8296", "#0b2b3c", "#ffffff", "#0b2b3c"], marks: [["torso", 69, 367, 24]] },
+    { name: "Claws", design: "garra", colors: ["#16171d", "#e8590c", "#ffd8a8", "#16171d"], marks: [["torso", 69, 367, 24]] },
+    { name: "Bars", design: "nove", colors: ["#151d3b", "#3bb4e8", "#ffffff", "#151d3b"], marks: [["torso", 69, 367, 24]] },
+    { name: "Pixels", design: "griglia", colors: ["#13203f", "#1fc4b0", "#ffffff", "#13203f"], marks: [["torso", 69, 367, 24]] },
+    { name: "Clouds", design: "yun", colors: ["#c5162e", "#f0b64a", "#f0b64a", "#c5162e"], marks: [["torso", 69, 367, 24]] },
+    { name: "Sea", design: "lang", colors: ["#f4f6f9", "#0f5fa8", "#bfe3fb", "#f4f6f9"], marks: [["torso", 69, 367, 24]] },
+    { name: "Fire", design: "huo", colors: ["#17181f", "#d6331f", "#ffb627", "#17181f"], marks: [["torso", 69, 367, 24]] },
   ] },
 ];
 const shirtOf = design => { for (const brand of BRANDS) for (const shirt of brand.shirts) if (shirt.design === design) return { brand, shirt }; return { brand: BRANDS[0], shirt: BRANDS[0].shirts[0] }; };
 // the makers' logos (Bolley's comes from the site's own logo, build.py)
+Kit.setMark("errela", "M50 0L67 17L34 50L67 83L50 100L0 50ZM94 6L138 50L94 94L50 50ZM94 34L78 50L94 66L110 50Z", [0, 0, 138, 100]);
+Kit.setMark("mizora", "M0 78Q46 74 70 50Q100 20 172 0Q132 26 118 50Q108 68 124 88Q92 80 84 62Q62 88 0 78ZM22 34Q48 40 66 32Q58 48 40 50Q28 46 22 34Z", [0, 0, 172, 90]);
+Kit.setMark("adimar", "M62 0Q80 30 62 74Q44 30 62 0ZM12 18Q48 32 55 78Q14 66 12 18ZM112 18Q110 66 69 78Q76 32 112 18ZM22 84Q44 92 62 92Q80 92 102 84L92 104Q62 112 32 104Z", [0, 0, 124, 108]);
+Kit.setMark("asiko", "M93.0 28.8L91.0 27.5L88.9 26.3L86.7 25.4L84.3 24.7L81.9 24.1L79.4 23.8L76.9 23.7L74.3 23.8L71.7 24.1L69.1 24.6L66.5 25.3L63.9 26.1L61.4 27.1L59.0 28.3L56.6 29.6L54.3 31.1L52.1 32.7L50.0 34.4L48.0 36.2L46.2 38.1L44.5 40.1L43.0 42.2L41.6 44.3L40.3 46.4L39.3 48.6L38.4 50.7L37.7 52.9L37.1 55.1L36.7 57.2L36.5 59.3L36.4 61.3L36.6 63.3L36.8 65.2L37.3 67.0L37.9 68.7L38.6 70.3L39.5 71.8L40.5 73.2L41.7 74.5L42.9 75.7L44.3 76.7L45.8 77.6L47.3 78.4L49.0 79.0L50.7 79.5L52.5 79.8L54.3 80.0L56.2 80.0L58.1 79.9L60.1 79.7L62.0 79.3L63.9 78.8L65.9 78.2L67.8 77.4L69.7 76.5L71.5 75.5L73.3 74.4L75.0 73.2L76.7 71.9L78.3 70.5L94.8 87.1L91.4 90.1L87.8 92.9L84.0 95.5L80.2 97.8L76.2 99.9L72.1 101.6L68.0 103.1L63.9 104.3L59.8 105.2L55.8 105.8L51.8 106.0L47.9 105.9L44.1 105.5L40.4 104.9L36.9 103.9L33.6 102.6L30.5 101.0L27.7 99.1L25.0 97.0L22.7 94.6L20.6 92.0L18.8 89.2L17.3 86.2L16.1 83.1L15.2 79.7L14.6 76.3L14.3 72.8L14.3 69.1L14.7 65.5L15.4 61.8L16.3 58.1L17.6 54.4L19.1 50.7L20.9 47.1L23.0 43.7L25.3 40.3L27.8 37.0L30.5 33.9L33.4 31.0L36.4 28.3L39.6 25.8L42.9 23.5L46.3 21.4L49.8 19.5L53.3 18.0L56.9 16.6L60.4 15.6L63.9 14.8L67.4 14.2L70.8 14.0L74.2 14.0L77.4 14.2L80.5 14.8L83.4 15.5L86.2 16.6L88.8 17.8L91.2 19.3L93.4 20.9L95.4 22.8L97.2 24.9ZM107.1 10.0L134.1 10.0L115.8 74.0L115.3 75.9L115.2 77.6L115.3 79.1L115.7 80.4L116.4 81.5L117.3 82.4L118.6 83.1L120.1 83.6L121.9 83.9L123.9 84.0L117.6 106.0L110.4 106.1L104.1 105.5L98.7 104.3L94.3 102.5L90.8 100.0L88.3 96.9L86.7 93.1L86.1 88.7L86.4 83.7L87.6 78.0Z", [14.3, 10, 119.8, 96.1]);
+Kit.setMark("nikova", "M0 0Q6 58 46 60Q52 60 58 58L48 86Q2 84 0 0ZM70 53Q116 36 158 6Q112 70 60 84Z", [0, 0, 158, 86]);
+Kit.setMark("ninero", "M0 0L52 20V48L0 28ZM80 6A19 19 0 1 1 80 44A19 19 0 1 1 80 6ZM16 56L104 88V116L16 84Z", [0, 0, 104, 116]);
+Kit.setMark("pumara", "M22 62Q2 58 2 36Q3 16 20 8Q12 20 13 34Q15 48 34 46Q70 48 98 30Q106 25 111 18L112 6L121 13Q133 11 142 18L150 27Q148 34 140 35L131 36Q126 45 119 51L143 52L156 62L149 68L139 62L110 64L98 60Q84 68 66 68Q60 78 44 82L34 90L38 102H27L22 89L32 74Q18 80 12 88L14 98H4L1 84Q8 70 22 62Z", [0, 0, 156, 102]);
+Kit.setMark("hummela", "M56.0 54.0C37.8 60.5 18.7 57.0 6.8 44.5C-4.9 30.4 8.0 9.6 25.8 13.9C42.4 19.2 53.8 34.8 56.0 54.0ZM36.5 41.8C35.3 34.3 30.3 28.0 23.5 25.6C16.1 23.6 11.2 31.5 16.2 37.2C21.4 42.3 29.2 44.0 36.5 41.8ZM64.0 54.0C66.2 34.8 77.6 19.2 94.2 13.9C112.0 9.6 124.9 30.4 113.2 44.5C101.3 57.0 82.2 60.5 64.0 54.0ZM83.5 41.8C90.8 44.0 98.6 42.3 103.8 37.2C108.8 31.5 103.9 23.6 96.5 25.6C89.7 28.0 84.7 34.3 83.5 41.8ZM60 24.5A9.5 9.5 0 1 1 60 43.5A9.5 9.5 0 1 1 60 24.5ZM60.0 46.0L64.3 46.6L66.6 47.5L68.2 48.4L69.5 49.2L70.6 50.1L71.6 51.0L72.5 51.8L73.2 52.7L74.0 53.6L74.6 54.4L75.2 55.3L75.8 56.2L76.3 57.0L60.0 66.0L43.7 57.0L44.2 56.2L44.8 55.3L45.4 54.4L46.0 53.6L46.8 52.7L47.5 51.8L48.4 51.0L49.4 50.1L50.5 49.2L51.8 48.4L53.4 47.5L55.7 46.6ZM60.0 71.5L78.3 61.4L78.7 62.3L79.0 63.3L79.3 64.2L79.6 65.1L79.8 66.0L80.0 67.0L80.2 67.9L80.4 68.8L80.5 69.7L80.7 70.7L80.8 71.6L80.9 72.5L60.0 84.0L39.1 72.5L39.2 71.6L39.3 70.7L39.5 69.7L39.6 68.8L39.8 67.9L40.0 67.0L40.2 66.0L40.4 65.1L40.7 64.2L41.0 63.3L41.3 62.3L41.7 61.4ZM60.0 89.5L81.0 78.0L80.9 79.1L80.8 80.3L80.7 81.4L80.6 82.6L80.4 83.7L80.2 84.8L80.0 86.0L79.8 87.1L79.6 88.3L79.3 89.4L79.0 90.6L78.7 91.7L60.0 102.0L41.3 91.7L41.0 90.6L40.7 89.4L40.4 88.3L40.2 87.1L40.0 86.0L39.8 84.8L39.6 83.7L39.4 82.6L39.3 81.4L39.2 80.3L39.1 79.1L39.0 78.0ZM60.0 107.5L76.5 98.4L75.6 100.6L74.7 102.7L73.7 104.8L72.6 107.0L71.4 109.1L70.1 111.2L68.8 113.3L67.3 115.5L65.8 117.6L64.1 119.7L62.2 121.9L60.0 124.0L60.0 124.0L57.8 121.9L55.9 119.7L54.2 117.6L52.7 115.5L51.2 113.3L49.9 111.2L48.6 109.1L47.4 107.0L46.3 104.8L45.3 102.7L44.4 100.6L43.5 98.4Z", [2.3, 13.3, 115.4, 110.7]);
+Kit.setMark("livero", "M44 0H78L52 64H84Q124 62 156 26Q142 92 80 92H0L14 64H20ZM92 10Q122 14 148 0Q134 40 82 44Z", [0, 0, 156, 92]);
 Kit.setMark("macora", "M0 14L40 47Q46 52 46 60V130ZM100 14L60 47Q54 52 54 60V130ZM50 0L67 19L50 40L33 19Z", [0, 0, 100, 130]);
 // Snapping while a logo is dragged (2026-12-28, the user: "add snapping when dragging around, with the options to turn it off, snap to another
 // logo/text and to the jersey"). Only the sums, in the picture's pixels:
@@ -837,17 +1439,19 @@ function hands(canvas) {
 // ---- the panel
 const busy = () => (!!opened && !desk.on) || !!finished || (desk.on ? opened?.kind !== "premade" : step !== "make"); // (then the player is only for looking at)
 let sayTimer = 0; function say(text, bad) { const s = $("#say"); s.textContent = text; s.className = "say on" + (bad ? " bad" : ""); clearTimeout(sayTimer); sayTimer = setTimeout(() => { s.className = "say"; }, bad ? 7000 : 3500); }
+const cardsOf = brand => brand.shirts.flatMap(s => [s.colors, ...(s.also || [])].map(colors => ({ ...s, colors }))); // (a shirt that comes in more than one set of colours has a card for each)
 const face = (text, sub) => [el("span", {}, text), sub ? el("small", {}, sub) : null];
 function wearing(design, colors, items) { const look = { design, colors: { ...colors, ink: inkOn(colors) }, items, pics }, o = {}; for (const p of ALL.slice(0, 5)) { o[p] = Kit.paint(p, look); Kit.words(o[p].getContext("2d"), p, who, look.colors.ink); } return o; }
 function brands() {
-  $("#brands").replaceChildren(...BRANDS.map(b => { const c = el("canvas", { width: 220, height: 130 }), x = c.getContext("2d"), m = Kit.MARKS[b.id]; if (m) { const w = Math.min(150, 84 * m.w / m.h); x.translate(110, 65); Kit.stamp(x, { mark: b.id }, [], "#ffffff", w); } const k = el("a", { className: "card brand", href: "#premade/" + b.id }, c, ...face(b.name, b.shirts.length === 1 ? "1 shirt" : b.shirts.length + " shirts")); return k; }));
+  $("#brands").replaceChildren(...BRANDS.map(b => { const c = el("canvas", { width: 220, height: 130 }), x = c.getContext("2d"), m = Kit.MARKS[b.id]; if (m) { const w = Math.min(150, 84 * m.w / m.h); x.translate(110, 65); Kit.stamp(x, { mark: b.id }, [], "#ffffff", w); } const k = el("a", { className: "card brand", href: "#premade/" + b.id }, c, ...face(b.name, cardsOf(b).length === 1 ? "1 shirt" : cardsOf(b).length + " shirts")); return k; }));
 }
 async function shirts(brand) {
-  $("#brandName").textContent = brand.name; $("#shirts").replaceChildren(...brand.shirts.map(s => { const c = palette(s.colors), k = el("button", { type: "button", className: "card" }, el("canvas", { width: 330, height: 330 }), ...face(s.name)); k.setAttribute("aria-pressed", kit.design === s.design); k.onclick = () => choose(brand, s); return k; }));
-  const cards = $$("#shirts .card"); for (const [n, s] of brand.shirts.entries()) { await new Promise(requestAnimationFrame); if (!cards[n].isConnected) return; if (stage) cards[n].firstChild.getContext("2d").drawImage(stage.photo(wearing(s.design, palette(s.colors), marksOf({ brand, shirt: s })), 330, 330), 0, 0); }
+  const all = cardsOf(brand), wornIn = s => CLOTHES.every((k, i) => kit.colors[k] === s.colors[i]), now = all.find(s => s.design === kit.design && wornIn(s)) || all.find(s => s.design === kit.design);
+  $("#brandName").textContent = brand.name; $("#shirts").replaceChildren(...all.map(s => { const c = palette(s.colors), k = el("button", { type: "button", className: "card" }, el("canvas", { width: 330, height: 330 }), ...face(s.name)); k.setAttribute("aria-pressed", s === now); k.onclick = () => choose(brand, s); return k; }));
+  const cards = $$("#shirts .card"); for (const [n, s] of all.entries()) { await new Promise(requestAnimationFrame); if (!cards[n].isConnected) return; if (stage) cards[n].firstChild.getContext("2d").drawImage(stage.photo(wearing(s.design, palette(s.colors), marksOf({ brand, shirt: s })), 330, 330), 0, 0); }
 }
-function choose(brand, shirt) { // another shirt: the team's own logos and colours stay
-  kit.design = shirt.design; if (!kit.own) kit.colors = palette(shirt.colors); chosen = -1; changed(); location.hash = "make";
+function choose(brand, shirt) { // another shirt: the team's own logos and colours stay. The one they have, in other colours: then it's about the colours
+  if (!kit.own || (shirt.also && kit.design === shirt.design)) { kit.colors = palette(shirt.colors); kit.own = false; } kit.design = shirt.design; chosen = -1; changed(); location.hash = "make";
 }
 function setColour(key, value) {
   if (libero) { if (key === "ink") kit.libero.ink = value; else kit.libero.colors = { ...cloths(true), [key]: value }; } else { if (key === "ink") kit.ink = value; else { kit.colors = { ...kit.colors, [key]: value }; kit.own = true; } }
