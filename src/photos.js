@@ -14,6 +14,9 @@
 import SCRIPT from "./photo-script.js"; // photo/photo.lua (build.py puts it there)
 import { pixels } from "./png.js";
 
+// (2027-01-01, the user: "can we disable the back and front accessories") what photo.lua leaves out: with or without one it's the same photo.
+// RULES: one higher = everybody's avatar is looked at again right away, and who looks different now gets a new photo
+const HIDDEN = new Set(["BackAccessory", "FrontAccessory"]), RULES = 2;
 const KIT = 3; // one higher = every photo is taken again (3: the team's own kit from the sheet, and arms that bend)
 const LOOK_AGE = 20 * 3600e3, URL_AGE = 24 * 3600e3, IDLE = 3600e3, STEP = 12e3, PAUSE = 90e3, GIVE_UP = 9 * 60e3; // milliseconds
 const BATCH = 4, TRIES = 3, MAX_A_DAY = 200, LOOKS_A_STEP = 30, PEEKS = 10; // (five in real kits took 4 and a half minutes, 2026-12-27; Roblox stops a run after 280 seconds)
@@ -71,6 +74,8 @@ export class Booth {
 		if (!this.on) return IDLE;
 		const league = this.home.read("league")?.value; if (!league) return IDLE;
 		const people = league.players.filter(p => p.id), team = Object.fromEntries(league.teams.map(t => [t.short, t]));
+		const kept = this.home.read("booth")?.value || {};
+		if (kept.rules !== RULES) { this.home.sql.exec("UPDATE photos SET seen = 0"); this.home.write("booth", { ...kept, rules: RULES }); }
 		await this.looks(people);
 		const job = this.home.read("booth")?.value || {}, now = Date.now(), save = v => this.home.write("booth", { ...job, ...v });
 		const all = [...this.shirts(league), ...people], waiting = await this.pictures(all); // (also while the next ones are being made)
@@ -123,7 +128,7 @@ export class Booth {
 		await Promise.all(people.filter(p => !rows[p.id] || now - rows[p.id].seen > LOOK_AGE).slice(0, LOOKS_A_STEP).map(async p => {
 			try {
 				const r = await fetch(`https://avatar.roblox.com/v1/users/${p.id}/avatar`); if (!r.ok) throw new Error(r.status);
-				const d = await r.json(), look = await fingerprint(JSON.stringify([(d.assets || []).map(a => a.id).sort((a, b) => a - b), Object.entries(d.bodyColors || {}).sort()]));
+				const d = await r.json(), look = await fingerprint(JSON.stringify([(d.assets || []).filter(a => !HIDDEN.has(a.assetType?.name)).map(a => a.id).sort((a, b) => a - b), Object.entries(d.bodyColors || {}).sort()]));
 				this.set(p.id, { look, seen: now });
 			} catch (e) { this.set(p.id, { seen: now - LOOK_AGE + 600e3 }); console.warn("avatar of " + p.id + ": " + e.message); } // (again in ten minutes)
 		}));
