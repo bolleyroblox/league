@@ -1,6 +1,6 @@
 // The jersey maker's page (2026-12-28, the user: "Manager goes to the site -> jersey maker -> choose between premade or a custom one -> kit
 // chosen (premade) -> send to staff -> review and approve / if manager chooses custom shirt they will have to fill out a form, when the staff
-// views it they will communicate with the manager via discord"). The steps are in the address: #premade, #premade/macron, #make, #custom,
+// views it they will communicate with the manager via discord"). The steps are in the address: #premade, #premade/macora, #make, #custom,
 // #request/<code>; #desk is the staff's side.
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) if (k in e && k !== "list") e[k] = v; else e.setAttribute(k, v); e.append(...kids.filter(k => k !== null && k !== undefined)); return e; };
@@ -10,7 +10,7 @@ const SETS = [["#16275a", "#4d79d6", "#ffffff", "#0d1533"], ["#b01226", "#5c0713
 const NAMES = { main: "Shirt", second: "Second colour", trim: "Collar and details", shorts: "Shorts", ink: "Names and numbers" };
 const SPOTS = { "Chest, left": { part: "torso", x: 172, y: 367, w: 50, h: 50 }, "Under the number": { part: "torso", x: 120, y: 590, w: 156, h: 90 }, "Back": { part: "torso", x: 471, y: 585, w: 176, h: 100 }, "Right sleeve": { part: "ra", x: 58, y: 338, w: 70, h: 80 }, "Left sleeve": { part: "la", x: 279, y: 338, w: 70, h: 80 }, "Shorts, left side": { part: "ll", x: 279, y: 316, w: 62, h: 70 }, "Shorts, right side": { part: "rl", x: 58, y: 316, w: 62, h: 70 } };
 const WHERE = { torso: x => (x < 237 ? "front" : x < 354 ? "left" : x < 587 ? "back" : "right"), ra: () => "right", la: () => "left", rl: x => (x > 110 && x < 226 ? "front" : "right"), ll: x => (x > 110 && x < 226 ? "front" : "left") };
-const MOST_ITEMS = 40, MOST_PICS = 20, MOST_IDEAS = 10, PIC_BYTES = 420e3, ALL_BYTES = 5.6e6; // (ALL_BYTES: every picture of a request together, as text)
+const MOST_ITEMS = 40, MOST_PICS = 20, MOST_IDEAS = 10, PIC_BYTES = 420e3, SHOT_BYTES = 400e3, ALL_BYTES = 5.6e6; // (ALL_BYTES: every picture of a request together, as text)
 
 const palette = list => Object.fromEntries(CLOTHES.map((k, i) => [k, list[i]])), marksOf = ({ brand, shirt }) => shirt.marks.map(([part, x, y, w]) => ({ mark: brand.id, part, x, y, w, turn: 0 }));
 const fresh = () => ({ design: "contour", colors: palette(shirtOf("contour").shirt.colors), ink: null, own: false, libero: { on: true, colors: null, ink: null }, items: [] });
@@ -248,11 +248,41 @@ const recipe = () => ({ v: 1, design: kit.design, colors: colours(false), libero
 function slim() { const used = [...new Set(kit.items.filter(i => i.pic !== undefined).map(i => i.pic))], r = recipe(); for (const i of r.items) if (i.pic !== undefined) i.pic = used.indexOf(i.pic); const out = used.map(n => ({ name: pics[n].name || "", data: pics[n].data, image: pics[n].image }));
   for (let t = 0; t < 40 && out.reduce((s, p) => s + p.data.length, 0) > ALL_BYTES; t++) { const p = out.reduce((a, b) => (b.data.length > a.data.length ? b : a)); p.image = onto(p.image, Math.max(1, Math.round(p.image.width * .85)), Math.max(1, Math.round(p.image.height * .85))); p.data = p.image.toDataURL("image/png"); } // (very many big ones: the biggest get a little smaller until they all fit)
   return { recipe: r, pics: out.map(({ name, data }) => ({ name, data })) }; }
+// ---- who's asking: they sign in with Discord (2027-01-01, src/discord.js). Before that's set up they type their name, as it was
+let door = false, guest = null; const MARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>';
+function greet() {
+  $$(".typed").forEach(l => { l.hidden = door; }); $("#cDiscord").required = !door;
+  $$(".door").forEach(b => { b.hidden = !door; if (!door) return;
+    if (guest) { const out = el("button", { type: "button", className: "quiet" }, "Not you?"); out.onclick = () => waitFor(out, "…", async () => { await API("discord/out", { method: "POST" }); guest = null; greet(); }); b.replaceChildren(el("img", { src: guest.pic, alt: "", width: 44, height: 44 }), el("p", {}, el("b", {}, guest.shown), el("small", {}, "@" + guest.name)), out); return; }
+    const go = el("a", { className: "discord", href: "/api/discord/in?to=" + b.dataset.to }); go.innerHTML = MARK; go.append("Sign in with Discord"); go.onclick = leave; b.replaceChildren(go, el("p", { className: "sub" }, "So the staff knows who's asking. We only get your Discord name and picture.")); });
+}
+const stranger = form => { if (!door || guest) return false; say("Sign in with Discord first.", true); $(form + " .discord").focus(); return true; };
+// off to Discord and back: the jersey is kept anyway, this keeps what they've typed and a custom jersey's pictures
+const TYPED = ["#team", "#other", "#who", "#note", "#cTeam", "#cOther", "#cWho", "#idea"], TICKS = ["#send .check input[required]", "#custom .check input[required]"];
+async function leave(e) {
+  e.preventDefault(); const to = e.currentTarget.href; clearTimeout(keepTimer); await keep();
+  try { sessionStorage.setItem("bolley-typed", JSON.stringify({ values: TYPED.map(q => $(q).value), ticks: TICKS.map(q => $(q).checked), colors: $$("#cColours input").map(i => i.value) })); await box("readwrite", s => s.put(ideas, "ideas")); } catch {}
+  location.href = to;
+}
+const HOW = { no: "You didn't sign in. The staff needs to know who's asking, so sign in before you send it.", late: "That sign in was too old. Try it again.", failed: "Discord didn't answer. Try again in a minute.", often: "That's a lot of sign ins. Try again in an hour.", off: "Signing in isn't set up yet." };
+async function cameBack() {
+  const how = new URLSearchParams(location.search).get("signin"); if (!how) return; history.replaceState(null, "", location.pathname + location.hash);
+  try { const t = JSON.parse(sessionStorage.getItem("bolley-typed") || "null"); sessionStorage.removeItem("bolley-typed"); if (t) { TYPED.forEach((q, n) => { $(q).value = t.values[n]; }); TICKS.forEach((q, n) => { $(q).checked = t.ticks[n]; }); $$("#cColours input").forEach((i, n) => { i.value = t.colors[n]; }); if ($("#team").value) pickTeam($("#team").value); $("#cTeam").onchange({ target: $("#cTeam") }); redraw(); } } catch {}
+  try { const d = await box("readonly", s => s.get("ideas")); if (d) { ideas = d; addIdeas([]); await box("readwrite", s => s.delete("ideas")); } } catch {}
+  say(guest && how === "ok" ? `Signed in as ${guest.shown}.` : HOW[how] || HOW.failed, !(guest && how === "ok")); $(step === "custom" ? "#custom .door" : "#send .door").scrollIntoView({ block: matchMedia("(max-width:900px)").matches ? "start" : "center" }); // (on a phone the player stays over the top half: kits.css, .door)
+}
+// the player in this jersey, front and back, and the libero: a picture for the staff's channel
+function portrait() {
+  if (!stage) return ""; try {
+    const views = [[false, 20], [false, 200], ...(kit.libero.on ? [[true, 20]] : [])], W = 400, H = 820, out = Kit.canvas(W * views.length, H), x = out.getContext("2d"), glow = x.createRadialGradient(out.width / 2, H * .42, 40, out.width / 2, H * .42, out.width * .62); glow.addColorStop(0, "#39427f"); glow.addColorStop(1, "#10143a"); x.fillStyle = glow; x.fillRect(0, 0, out.width, H);
+    views.forEach(([side, yaw], n) => { const look = lookOf(side), worn = Object.fromEntries(["torso", "ra", "la", "rl", "ll"].map(p => { const c = Kit.paint(p, look); Kit.words(c.getContext("2d"), p, who, look.colors.ink); return [p, c]; })); x.drawImage(stage.photo(worn, W, H, { yaw, pitch: 4 }, { h: 11.1, w: 5, x: 0, y: -1.5, z: 0 }), n * W, 0); });
+    for (let q = .88; q > .4; q -= .12) { const d = out.toDataURL("image/jpeg", q); if (d.length * .75 < SHOT_BYTES) return d; } } catch (e) { console.warn(e); } return "";
+}
 const waitFor = async (b, text, fn) => { const was = b.textContent; b.disabled = true; b.textContent = text; try { await fn(); } catch (x) { say(x.message, true); } b.disabled = false; b.textContent = was; };
-const ask = async body => { const d = await API("kits", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); try { localStorage.setItem("bolley-kit-code", d.code); } catch {} location.hash = "request/" + d.code; };
+const ask = async body => { const d = await API("kits", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(e => { if (e.status === 401) { guest = null; greet(); } throw e; }); try { localStorage.setItem("bolley-kit-code", d.code); } catch {} location.hash = "request/" + d.code; };
 function send(e) {
-  e.preventDefault(); const name = team || $("#other").value.trim(); if (!name) { say("Pick your team first.", true); $($("#team").value === "?" ? "#other" : "#team").focus(); return; }
-  waitFor($("#send button[type=submit]"), "Sending…", () => ask({ kind: "premade", team: name, who: $("#who").value.trim(), discord: $("#discord").value.trim(), note: $("#note").value.trim(), ...slim() }));
+  e.preventDefault(); const name = team || $("#other").value.trim(); if (!name) { say("Pick your team first.", true); $($("#team").value === "?" ? "#other" : "#team").focus(); return; } if (stranger("#send")) return;
+  waitFor($("#send button[type=submit]"), "Sending…", async () => { await new Promise(r => setTimeout(r, 40)); await ask({ kind: "premade", team: name, who: $("#who").value.trim(), discord: $("#discord").value.trim(), note: $("#note").value.trim(), shot: portrait(), ...slim() }); });
 }
 let ideas = []; // a custom jersey's pictures: logos, sponsors, examples
 async function addIdeas(files) {
@@ -265,8 +295,8 @@ async function addIdeas(files) {
 }
 const clearIn = c => { const p = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < p.length; i += 40) if (p[i] < 250) return true; return false; };
 function sendCustom(e) {
-  e.preventDefault(); const name = $("#cTeam").value === "?" ? $("#cOther").value.trim() : $("#cTeam").value; if (!name) { say("Pick your team first.", true); $($("#cTeam").value === "?" ? "#cOther" : "#cTeam").focus(); return; }
-  waitFor($("#custom button[type=submit]"), "Sending…", async () => { await ask({ kind: "custom", team: name, who: $("#cWho").value.trim(), discord: $("#cDiscord").value.trim(), recipe: { v: 1, idea: $("#idea").value.trim(), colors: $$("#cColours input").map(i => i.value) }, pics: ideas }); ideas = []; addIdeas([]); $("#custom").reset(); });
+  e.preventDefault(); const name = $("#cTeam").value === "?" ? $("#cOther").value.trim() : $("#cTeam").value; if (!name) { say("Pick your team first.", true); $($("#cTeam").value === "?" ? "#cOther" : "#cTeam").focus(); return; } if (stranger("#custom")) return;
+  waitFor($("#custom button[type=submit]"), "Sending…", async () => { await ask({ kind: "custom", team: name, who: $("#cWho").value.trim(), discord: $("#cDiscord").value.trim(), recipe: { v: 1, idea: $("#idea").value.trim(), colors: $$("#cColours input").map(i => i.value) }, pics: ideas }); ideas = []; addIdeas([]); $("#custom").reset(); greet(); });
 }
 const STATES = { talk: ["The staff is on it", "They write to you on Discord."], new: ["Sent to the staff", "Post this code in your Discord ticket, so we know the jersey is really from you."], live: ["In the game", "Your team wears it from the next time they put on the Team Kit."], no: ["Not this time", "Change it and send it again."], old: ["Replaced", "Your team has a newer kit now."] };
 async function open(code) { // a request by its code: into the page, to look at
@@ -278,7 +308,7 @@ async function open(code) { // a request by its code: into the page, to look at
 const wish = d => el("div", { className: "wish" }, el("p", {}, d.recipe.idea), el("div", { className: "row" }, ...d.recipe.colors.map(c => { const i = el("i", { title: c }); i.style.background = c; return i; })), el("ul", { className: "ideas" }, ...d.pics.map(p => el("li", {}, el("a", { href: p.data, download: p.name || "picture", title: "Save this picture" }, el("img", { src: p.data, alt: p.name })), el("span", {}, p.name)))));
 function show() {
   const b = document.body; b.dataset.step = desk.on ? "desk" : opened ? "sent" : step; b.classList.toggle("picked", !!opened); b.dataset.kind = opened?.kind || "";
-  if (opened && !desk.on) { const [head, text] = STATES[opened.state] || STATES.new, custom = opened.kind === "custom"; $("#answer").replaceChildren(el("p", { className: "state " + opened.state }, head), el("h2", {}, opened.team), el("p", { className: "code" }, opened.code), el("p", {}, opened.word ? `“${opened.word}”` : "", opened.word ? el("br") : "", custom && opened.state === "new" ? "The staff reads it and writes to you on Discord. Post this code in your ticket if you have one." : text),
+  if (opened && !desk.on) { const [head, text] = STATES[opened.state] || STATES.new, custom = opened.kind === "custom"; $("#answer").replaceChildren(el("p", { className: "state " + opened.state }, head), el("h2", {}, opened.team), el("p", { className: "code" }, opened.code), el("p", {}, opened.word ? `“${opened.word}”` : "", opened.word ? el("br") : "", custom && opened.state === "new" ? "The staff reads it and writes to you on Discord." + (opened.by ? "" : " Post this code in your ticket if you have one.") : opened.by && opened.state === "new" ? `The staff sees it's from you, @${opened.by}. Keep this code to look how it's going.` : text),
     el("div", { className: "row" }, Object.assign(el("button", { type: "button", className: "cta" }, "Copy the code"), { onclick: () => navigator.clipboard?.writeText(opened.code).then(() => say("Copied.")) }), custom ? null : Object.assign(el("button", { type: "button", className: "quiet" }, "Change it and send it again"), { onclick: () => { opened = null; step = "make"; location.hash = "make"; } })), ...(custom ? [wish(opened)] : [])); }
   $("#liberoOn").checked = kit.libero.on; $("#goOn").hidden = !hasDraft; if (hasDraft) { const { brand, shirt } = shirtOf(kit.design); $("#goOn").textContent = `Go on with your ${brand.name} ${shirt.name}`; }
   redraw(); lists();
@@ -287,7 +317,7 @@ let hasDraft = false;
 async function route() {
   const [kind = "", code = ""] = location.hash.slice(1).split("/"), was = desk.on; desk.on = kind === "desk"; finished = null; libero = false; stage?.wear({ suits: null }); $$("#side button").forEach(q => q.setAttribute("aria-pressed", q.dataset.side === "team"));
   if (kind === "request" && /^[A-Z0-9]{8}$/.test(code)) { try { await open(code); } catch (e) { opened = null; step = "home"; say(e.status === 404 ? "There's no request with that code." : e.message, true); } }
-  else if (desk.on) { opened = null; desk.show(); }
+  else if (desk.on) { opened = null; desk.want = /^[A-Z0-9]{8}$/.test(code) ? code : ""; desk.show(); }
   else { if (was || (opened && (kind !== "make" || opened.kind === "custom"))) await draft(); opened = null; step = { premade: code ? "shirts" : "brands", make: "make", custom: "custom" }[kind] || "home"; if (step === "make") hasDraft = true; if (step === "brands") brands(); if (step === "shirts") { const b = BRANDS.find(q => q.id === code); if (b) shirts(b); else { step = "brands"; brands(); } } }
   show(); stage?.look("front", "whole"); scrollTo(0, 0);
 }
@@ -299,7 +329,7 @@ async function draft() { // what was being made in this browser
 // ---- the staff's desk: every request, a yes or a no, and the pictures into the game
 const FILES = { torso: "1 torso", ra: "2 right arm", la: "3 left arm", rl: "4 right leg", ll: "5 left leg", ral: "6 long right arm", lal: "7 long left arm" };
 const desk = {
-  on: false, key: "", list: [], roblox: false,
+  on: false, key: "", list: [], roblox: false, want: "", // want: the request a link from the channel is about (#desk/<code>)
   async show() {
     const box = $("#office"); try { desk.key ||= sessionStorage.getItem("bolley-desk") || ""; } catch {}
     if (!desk.key && !window.KITS_API) { const f = el("form", { className: "login" }, el("h2", {}, "For the staff"), el("label", {}, el("span", {}, "Password"), el("input", { type: "password", required: true, autocomplete: "current-password" })), el("button", { type: "submit", className: "cta" }, "Open")); f.onsubmit = e => { e.preventDefault(); desk.key = $("input", f).value; desk.refresh(true); }; box.replaceChildren(f); return; }
@@ -308,7 +338,8 @@ const desk = {
   async refresh(first) {
     try { const d = await API("desk"); desk.list = d.kits; desk.roblox = d.roblox; if (first) try { sessionStorage.setItem("bolley-desk", desk.key); } catch {} }
     catch (e) { if (e.status === 403) { desk.key = ""; try { sessionStorage.removeItem("bolley-desk"); } catch {} desk.show(); } say(e.message, true); return; }
-    desk.draw();
+    const want = desk.want; desk.want = ""; if (want) try { if (!desk.list.some(k => k.code === want)) throw new Error("That request isn't there any more."); await open(want); show(); } catch (e) { say(e.message, true); }
+    desk.draw(); if (want) $(".decide")?.scrollIntoView({ block: "nearest" });
   },
   draw() {
     const day = at => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), label = { new: "New", talk: "Talking to them", live: "In the game", no: "Said no", old: "Replaced by a newer one" };
@@ -316,7 +347,7 @@ const desk = {
     const box = $("#office"), k = opened && desk.list.find(q => q.code === opened.code); box.replaceChildren(el("h2", {}, "Requests"), rows.length ? el("ul", { className: "asks" }, ...rows) : el("p", { className: "sub" }, "Nobody has asked for a jersey yet."));
     if (!k) return; const act = (text, cls, fn) => Object.assign(el("button", { type: "button", className: cls }, text), { onclick: e => waitFor(e.target, text, () => fn(e.target)) }), post = (to, body = {}) => API(`desk/${k.code}/${to}`, { method: "POST", body: JSON.stringify(body) });
     const custom = k.kind === "custom", ready = !custom || !!finished, word = el("input", { type: "text", maxLength: 200, placeholder: "Why not? The team sees this." }), ids = el("textarea", { rows: 3, placeholder: "Picture ids, in this order: torso, right arm, left arm, right leg, left leg, long right arm, long left arm. Then the same for the libero." });
-    const many = custom ? "5 or 7 for the team, then 5 or 7 for the libero if there's one" : kit.libero.on ? "14" : "7", contact = el("dl", {}, ...[["Roblox", k.who], ["Discord", k.discord]].filter(([, v]) => v).flatMap(([n, v]) => [el("dt", {}, n), el("dd", {}, v)]));
+    const many = custom ? "5 or 7 for the team, then 5 or 7 for the libero if there's one" : kit.libero.on ? "14" : "7", signed = k.guest && el("a", { href: "https://discord.com/users/" + k.guest.id, target: "_blank", rel: "noopener", className: "signed" }, el("img", { src: k.guest.pic, alt: "", width: 28, height: 28 }), k.guest.shown, el("small", {}, "@" + k.guest.name)), contact = el("dl", {}, ...[["Roblox", k.who], ["Discord", signed || (k.discord && k.discord + " (typed in)")]].filter(([, v]) => v).flatMap(([n, v]) => [el("dt", {}, n), el("dd", {}, v)]));
     const file = el("input", { type: "file", accept: "image/png", multiple: true, hidden: true }); file.onchange = async () => { const f = [...file.files]; file.value = ""; try { finished = await desk.finished(f); stage?.wear({ suits: finished.suits(libero) }); redraw(); desk.draw(); say(finished.libero ? "The team's and the libero's jersey are on the player." : "It's on the player. Turn it round and look."); } catch (x) { say(x.message, true); } };
     const ink = finished && el("label", { className: "colour" }, Object.assign(el("input", { type: "color", value: finished.inks[libero ? 1 : 0] }), { oninput: e => { finished.inks[libero ? 1 : 0] = e.target.value; redraw(["torso", "rl"]); } }), el("span", {}, libero ? "Names on the libero jersey" : "Names and numbers"));
     box.append(el("section", { className: "decide" }, el("h3", {}, k.team), contact, k.note ? el("p", {}, `“${k.note}”`) : null, custom ? wish(opened) : null, k.sheet ? el("p", { className: "warn" }, "This team has picture ids in the sheet's Kit cell. Those count until you empty the cell.") : null,
@@ -363,7 +394,8 @@ async function zip(files) {
   try { await document.fonts.load("800 40px 'Work Sans'"); } catch {}
   stage = Stage($("#c")); if (!stage) $("#stage").classList.add("flat"); wire(); if (stage) { hands($("#c")); wireCopies($("#c")); } await draft();
   try { const d = await API("state"), l = d.league || {}; teams = l.teams || []; people = l.players || []; } catch {}
+  try { const d = await API("discord"); door = !!d.on; guest = d.me || null; } catch {} greet();
   for (const id of ["#team", "#cTeam"]) $(id).replaceChildren(el("option", { value: "" }, "Choose…"), ...teams.map(t => el("option", { value: t.name }, t.name)), el("option", { value: "?" }, "Not in the list yet")); if (team) pickTeam(team);
   $("#cTeam").onchange = e => { $("#cOtherRow").hidden = e.target.value !== "?"; };
-  addEventListener("hashchange", route); await route(); document.body.classList.add("ready");
+  addEventListener("hashchange", route); await route(); document.body.classList.add("ready"); await cameBack();
 })();

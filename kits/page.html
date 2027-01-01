@@ -35,7 +35,8 @@
 <label class="field"><span>Your team</span><select id="cTeam"></select></label>
 <label id="cOtherRow" class="field" hidden><span>Team name</span><input type="text" id="cOther" maxlength="40" autocomplete="off"></label>
 <label class="field"><span>Your Roblox name</span><input type="text" id="cWho" maxlength="21" required pattern="@?\w{3,20}" title="3 to 20 letters, numbers or _" autocomplete="off"></label>
-<label class="field"><span>Your Discord name</span><input type="text" id="cDiscord" maxlength="37" required pattern="@?[A-Za-z0-9._]{2,32}(#[0-9]{4})?" title="Your Discord username, like bolley.fan" autocomplete="off"></label>
+<div class="door" data-to="custom" hidden></div>
+<label class="field typed"><span>Your Discord name</span><input type="text" id="cDiscord" maxlength="37" required pattern="@?[A-Za-z0-9._]{2,32}(#[0-9]{4})?" title="Your Discord username, like bolley.fan" autocomplete="off"></label>
 <label class="field"><span>What should it look like?</span><textarea id="idea" rows="5" maxlength="1000" minlength="10" required placeholder="The style, what goes where, a jersey you like"></textarea></label>
 <fieldset id="cColours"><legend>Team colours</legend><input type="color" value="#16275a" aria-label="First colour"><input type="color" value="#ffffff" aria-label="Second colour"><input type="color" value="#f4d35e" aria-label="Third colour"></fieldset>
 <div class="field"><span>Your logo, sponsors, and pictures of jerseys you like (up to 10)</span><button type="button" id="ideaAdd" class="quiet">Add pictures</button><input type="file" id="ideaFile" accept="image/png,image/jpeg,image/webp" multiple hidden><ul id="ideas" class="ideas"></ul></div>
@@ -67,7 +68,8 @@
 <label class="field"><span>Your team</span><select id="team"></select></label>
 <label id="otherRow" class="field" hidden><span>Team name</span><input type="text" id="other" maxlength="40" autocomplete="off"></label>
 <label class="field"><span>Your Roblox name</span><input type="text" id="who" maxlength="21" required pattern="@?\w{3,20}" title="3 to 20 letters, numbers or _" autocomplete="off"></label>
-<label class="field"><span>Your Discord name, if we have a question (you can leave this empty)</span><input type="text" id="discord" maxlength="37" pattern="@?[A-Za-z0-9._]{2,32}(#[0-9]{4})?" title="Your Discord username, like bolley.fan" autocomplete="off"></label>
+<div class="door" data-to="make" hidden></div>
+<label class="field typed"><span>Your Discord name, if we have a question (you can leave this empty)</span><input type="text" id="discord" maxlength="37" pattern="@?[A-Za-z0-9._]{2,32}(#[0-9]{4})?" title="Your Discord username, like bolley.fan" autocomplete="off"></label>
 <label class="field"><span>Anything we should know? (you can leave this empty)</span><input type="text" id="note" maxlength="200" autocomplete="off"></label>
 <label class="check"><input type="checkbox" id="liberoOn" checked><span>Make the libero jersey too</span></label>
 <label class="check"><input type="checkbox" required><span>We're allowed to use these logos</span></label>

@@ -7,7 +7,7 @@
 //   Kit.words(ctx, part, who, ink)   the name and numbers on top, where the game prints them (Character.KitPrint). Only for looking at
 //
 // look = { design, colors: { main, second, trim, shorts, ink }, items: [...], pics: [{ image, mask }] }
-// item = { pic: 0 | text: "..." | mark: "macron" (the maker's logo: only the shirt itself has those, models.js), part, x, y (middle, in the picture's pixels), w, turn (degrees), flat (one colour), color }
+// item = { pic: 0 | text: "..." | mark: "macora" (the maker's logo: only the shirt itself has those, models.js), part, x, y (middle, in the picture's pixels), w, turn (degrees), flat (one colour), color }
 const Kit = (() => {
   const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   // the body goes round once in `per` pixels from `x0` on: torso front | left side | back | right side, limbs right | front | left | back
