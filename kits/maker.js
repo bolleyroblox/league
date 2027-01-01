@@ -172,17 +172,19 @@ function hands(canvas) {
 // ---- the panel
 const busy = () => (!!opened && !desk.on) || !!finished || (desk.on ? opened?.kind !== "premade" : step !== "make"); // (then the player is only for looking at)
 let sayTimer = 0; function say(text, bad) { const s = $("#say"); s.textContent = text; s.className = "say on" + (bad ? " bad" : ""); clearTimeout(sayTimer); sayTimer = setTimeout(() => { s.className = "say"; }, bad ? 7000 : 3500); }
+const cardsOf = brand => brand.shirts.flatMap(s => [s.colors, ...(s.also || [])].map(colors => ({ ...s, colors }))); // (a shirt that comes in more than one set of colours has a card for each)
 const face = (text, sub) => [el("span", {}, text), sub ? el("small", {}, sub) : null];
 function wearing(design, colors, items) { const look = { design, colors: { ...colors, ink: inkOn(colors) }, items, pics }, o = {}; for (const p of ALL.slice(0, 5)) { o[p] = Kit.paint(p, look); Kit.words(o[p].getContext("2d"), p, who, look.colors.ink); } return o; }
 function brands() {
-  $("#brands").replaceChildren(...BRANDS.map(b => { const c = el("canvas", { width: 220, height: 130 }), x = c.getContext("2d"), m = Kit.MARKS[b.id]; if (m) { const w = Math.min(150, 84 * m.w / m.h); x.translate(110, 65); Kit.stamp(x, { mark: b.id }, [], "#ffffff", w); } const k = el("a", { className: "card brand", href: "#premade/" + b.id }, c, ...face(b.name, b.shirts.length === 1 ? "1 shirt" : b.shirts.length + " shirts")); return k; }));
+  $("#brands").replaceChildren(...BRANDS.map(b => { const c = el("canvas", { width: 220, height: 130 }), x = c.getContext("2d"), m = Kit.MARKS[b.id]; if (m) { const w = Math.min(150, 84 * m.w / m.h); x.translate(110, 65); Kit.stamp(x, { mark: b.id }, [], "#ffffff", w); } const k = el("a", { className: "card brand", href: "#premade/" + b.id }, c, ...face(b.name, cardsOf(b).length === 1 ? "1 shirt" : cardsOf(b).length + " shirts")); return k; }));
 }
 async function shirts(brand) {
-  $("#brandName").textContent = brand.name; $("#shirts").replaceChildren(...brand.shirts.map(s => { const c = palette(s.colors), k = el("button", { type: "button", className: "card" }, el("canvas", { width: 330, height: 330 }), ...face(s.name)); k.setAttribute("aria-pressed", kit.design === s.design); k.onclick = () => choose(brand, s); return k; }));
-  const cards = $$("#shirts .card"); for (const [n, s] of brand.shirts.entries()) { await new Promise(requestAnimationFrame); if (!cards[n].isConnected) return; if (stage) cards[n].firstChild.getContext("2d").drawImage(stage.photo(wearing(s.design, palette(s.colors), marksOf({ brand, shirt: s })), 330, 330), 0, 0); }
+  const all = cardsOf(brand), wornIn = s => CLOTHES.every((k, i) => kit.colors[k] === s.colors[i]), now = all.find(s => s.design === kit.design && wornIn(s)) || all.find(s => s.design === kit.design);
+  $("#brandName").textContent = brand.name; $("#shirts").replaceChildren(...all.map(s => { const c = palette(s.colors), k = el("button", { type: "button", className: "card" }, el("canvas", { width: 330, height: 330 }), ...face(s.name)); k.setAttribute("aria-pressed", s === now); k.onclick = () => choose(brand, s); return k; }));
+  const cards = $$("#shirts .card"); for (const [n, s] of all.entries()) { await new Promise(requestAnimationFrame); if (!cards[n].isConnected) return; if (stage) cards[n].firstChild.getContext("2d").drawImage(stage.photo(wearing(s.design, palette(s.colors), marksOf({ brand, shirt: s })), 330, 330), 0, 0); }
 }
-function choose(brand, shirt) { // another shirt: the team's own logos and colours stay
-  kit.design = shirt.design; if (!kit.own) kit.colors = palette(shirt.colors); chosen = -1; changed(); location.hash = "make";
+function choose(brand, shirt) { // another shirt: the team's own logos and colours stay. The one they have, in other colours: then it's about the colours
+  if (!kit.own || (shirt.also && kit.design === shirt.design)) { kit.colors = palette(shirt.colors); kit.own = false; } kit.design = shirt.design; chosen = -1; changed(); location.hash = "make";
 }
 function setColour(key, value) {
   if (libero) { if (key === "ink") kit.libero.ink = value; else kit.libero.colors = { ...cloths(true), [key]: value }; } else { if (key === "ink") kit.ink = value; else { kit.colors = { ...kit.colors, [key]: value }; kit.own = true; } }
