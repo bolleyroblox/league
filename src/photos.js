@@ -3,17 +3,20 @@
 // changed:
 //   1. Roblox starts a server for the empty place "Bolley Photo Booth" and runs photo/photo.lua there (Open Cloud, Luau Execution).
 //      It dresses the posed body as the player and uploads it to the group as a model.
-//   2. Roblox makes a picture of every model by itself. That picture is the photo.
+//   2. Roblox makes a picture of every model by itself. That picture is the photo. Once in a while it takes it before the chest's picture is
+//      ready (the biggest, it's done last): a grey chest, and it never takes another (2027-01-01, the user: "his jersey is missing"). So every
+//      new picture is looked at once (bare). One without a shirt never gets on the page: it's made again, three times a day at most.
 // Until it's there the page shows the photo made by hand, or the player's normal Roblox picture.
 //
 // It needs BOOTH ("<universe id>/<place id>" of that place, wrangler.jsonc) and the secret PHOTO_KEY (an API key that can only run
 // scripts in that place and upload models, set in Cloudflare). Without them it does nothing. It moves in small steps on the Durable
 // Object's alarm: ask, look again, fetch the pictures.
 import SCRIPT from "./photo-script.js"; // photo/photo.lua (build.py puts it there)
+import { pixels } from "./png.js";
 
 const KIT = 3; // one higher = every photo is taken again (3: the team's own kit from the sheet, and arms that bend)
 const LOOK_AGE = 20 * 3600e3, URL_AGE = 24 * 3600e3, IDLE = 3600e3, STEP = 12e3, PAUSE = 90e3, GIVE_UP = 9 * 60e3; // milliseconds
-const BATCH = 4, TRIES = 3, MAX_A_DAY = 200, LOOKS_A_STEP = 30; // (five in real kits took 4 and a half minutes, 2026-12-27; Roblox stops a run after 280 seconds)
+const BATCH = 4, TRIES = 3, MAX_A_DAY = 200, LOOKS_A_STEP = 30, PEEKS = 10; // (five in real kits took 4 and a half minutes, 2026-12-27; Roblox stops a run after 280 seconds)
 const API = "https://apis.roblox.com/cloud/v2/";
 
 const fingerprint = async v => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)))].slice(0, 6).map(b => b.toString(16).padStart(2, "0")).join("");
@@ -25,7 +28,8 @@ export class Booth {
 	constructor(home) {
 		this.home = home; // (League: its database, settings and the people watching)
 		home.sql.exec("CREATE TABLE IF NOT EXISTS photos (id INTEGER PRIMARY KEY, look TEXT DEFAULT '', seen INTEGER DEFAULT 0, asset INTEGER DEFAULT 0, made TEXT DEFAULT '', url TEXT DEFAULT '', fresh INTEGER DEFAULT 0, tries INTEGER DEFAULT 0, tried INTEGER DEFAULT 0)");
-		try { home.sql.exec("ALTER TABLE photos ADD COLUMN aim TEXT DEFAULT ''"); } catch {} // (which photo the tries were for; there already after the first time)
+		// (aim: which photo the tries were for; looked: the model whose picture was looked at. There already after the first time)
+		for (const column of ["aim TEXT DEFAULT ''", "looked INTEGER DEFAULT 0"]) try { home.sql.exec("ALTER TABLE photos ADD COLUMN " + column); } catch {}
 	}
 	get on() { return !!this.home.env.PHOTO_KEY && /^[1-9]\d*\/[1-9]\d*$/.test(this.home.env.BOOTH || ""); }
 	rows() { return Object.fromEntries(this.home.rows("SELECT * FROM photos").map(r => [r.id, r])); }
@@ -79,7 +83,7 @@ export class Booth {
 				for (const j of job.jobs) {
 					const done = results.find(x => x?.id === j.id);
 					if (done?.note) problem = j.id + ": " + String(done.note).slice(0, 200); // (it got a photo, but not in the team's kit)
-					if (Number.isSafeInteger(done?.asset) && done.asset > 0) this.set(j.id, { asset: done.asset, made: j.want, url: "", fresh: 0, tries: 0 });
+					if (Number.isSafeInteger(done?.asset) && done.asset > 0) this.set(j.id, { asset: done.asset, made: j.want, url: "", fresh: 0 });
 					else { problem = j.id + ": " + String(done?.error || "no answer").slice(0, 200); console.warn("photo of " + problem); }
 				}
 				save({ task: "", jobs: [], problem });
@@ -125,11 +129,26 @@ export class Booth {
 		}));
 	}
 
+	// Is the shirt missing on this picture? Then most of the chest is exactly one colour, the grey Roblox draws without a picture (96 of 255).
+	// On a real shirt the commonest colour covers 5 % at most (24 measured): there's cloth in it. (Not all of the chest: hair may hang over it.)
+	// null: it couldn't be looked at
+	async bare(url, shirt) {
+		try {
+			const r = await fetch(url.replace("/700/700/", "/150/150/")); if (!r.ok) throw new Error(r.status);
+			const p = await pixels(new Uint8Array(await r.arrayBuffer())); if (!p) return false;
+			const [x0, x1, y0, y1] = (shirt ? [.35, .65, .4, .8] : [.39, .62, .5, .97]).map((v, i) => Math.round(v * (i < 2 ? p.w : p.h))), seen = new Map();
+			for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const c = p.at(x, y).join(); seen.set(c, (seen.get(c) || 0) + 1); }
+			const [most, count] = [...seen].reduce((a, b) => (b[1] > a[1] ? b : a)), c = most.split(",").map(Number);
+			return count > .6 * (x1 - x0) * (y1 - y0) && Math.max(...c) - Math.min(...c) <= 2 && c[0] >= 88 && c[0] <= 104;
+		} catch (e) { console.warn("photo not looked at: " + e.message); return null; }
+	}
+
 	// Roblox's pictures of the models: the new ones, and once a day all of them (their addresses change). true = some aren't ready
 	async pictures(people) {
-		const rows = this.rows(), now = Date.now(), ask = people.map(p => rows[p.id]).filter(r => r?.asset && (!r.url || now - r.fresh > URL_AGE));
+		const rows = this.rows(), now = Date.now(), ask = people.map(p => rows[p.id]).filter(r => r?.asset && (!r.url || r.looked !== r.asset || now - r.fresh > URL_AGE));
 		if (!ask.length) return false;
-		let news = false, waiting = false;
+		const shirts = new Set(people.filter(p => p.shirt).map(p => p.id));
+		let news = false, waiting = false, peeks = PEEKS;
 		for (let i = 0; i < ask.length; i += 50) {
 			try {
 				const part = ask.slice(i, i + 50), r = await fetch(`https://thumbnails.roblox.com/v1/assets?size=700x700&format=Png&isCircular=false&assetIds=${part.map(x => x.asset).join(",")}`);
@@ -137,7 +156,13 @@ export class Booth {
 				const got = Object.fromEntries(((await r.json()).data || []).map(d => [d.targetId, d]));
 				for (const x of part) {
 					const d = got[x.asset];
-					if (d?.state === "Completed" && /^https:\/\/[\w.-]+\.rbxcdn\.com\//.test(d.imageUrl || "")) { news ||= !x.url; this.set(x.id, { url: d.imageUrl, fresh: now }); }
+					if (d?.state === "Completed" && /^https:\/\/[\w.-]+\.rbxcdn\.com\//.test(d.imageUrl || "")) {
+						const fresh = x.looked !== x.asset;
+						if (fresh && peeks-- < 1) { waiting = true; continue; } // (in the next step: one may only ask for 50 things)
+						const bare = fresh && await this.bare(d.imageUrl, shirts.has(x.id));
+						if (bare) { console.warn("photo of " + x.id + " came without its shirt"); this.set(x.id, { asset: 0, made: "", url: "" }); news ||= !!x.url; continue; } // (step makes it again)
+						news ||= !x.url; this.set(x.id, { url: d.imageUrl, fresh: now, ...(bare !== null && { looked: x.asset, tries: 0 }) });
+					}
 					else if (d?.state === "Blocked") { console.warn("photo of " + x.id + " was blocked"); this.set(x.id, { asset: 0, url: "" }); news ||= !!x.url; }
 					else if (!x.url) waiting = true;
 				}
