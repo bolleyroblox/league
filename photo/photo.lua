@@ -12,8 +12,9 @@ local GROUP = 35717778
 local Players, AssetService, InsertService = game:GetService("Players"), game:GetService("AssetService"), game:GetService("InsertService")
 local OVER, BLEND = Enum.ImageCombineType.Overwrite, Enum.ImageCombineType.AlphaBlend
 
--- the game's own rules (Character.Accessories): these stay off, and layered clothing (it would cover the jersey)
-local OFF = { BodyFrontAttachment = true, LeftCollarAttachment = true, NeckAttachment = true, RightCollarAttachment = true, WaistCenterAttachment = true, WaistBackAttachment = true, WaistFrontAttachment = true }
+-- the game's own rules (Character.Accessories): these stay off, and layered clothing (it would cover the jersey). Since 2027-01-01 nothing on the
+-- back either (the user: "can we disable the back and front accessories like he has a large hammer behind his back")
+local OFF = { BodyBackAttachment = true, BodyFrontAttachment = true, LeftCollarAttachment = true, NeckAttachment = true, RightCollarAttachment = true, WaistCenterAttachment = true, WaistBackAttachment = true, WaistFrontAttachment = true }
 -- accessories on Bolley's body: 1.3 times the size on the head, elsewhere only stretched upward (measured on 39 of them)
 local HEAD, REST = Vector3.one * 1.3, Vector3.new(1, 1.95, 1)
 
@@ -264,6 +265,7 @@ end
 local function dress(job)
 	local look = Players:GetHumanoidDescriptionFromUserIdAsync(job.id)
 	look.HeadScale, look.HeightScale, look.WidthScale, look.DepthScale, look.ProportionScale, look.BodyTypeScale = 1, 1, 1, 1, 0, 0
+	look.BackAccessory, look.FrontAccessory = "", "" -- (by their kind too, whatever they hang on)
 	local them = Players:CreateHumanoidModelFromDescriptionAsync(look, Enum.HumanoidRigType.R15)
 	local m = template:Clone()
 	m.Name = "League photo"
